@@ -1,6 +1,14 @@
 ﻿import os
 os.environ["EASYOCR_MODULE_PATH"] = "/tmp/.EasyOCR"
 
+import torch.utils.data
+
+_orig_dataloader_init = torch.utils.data.DataLoader.__init__
+def _cpu_dataloader_init(self, *args, **kwargs):
+    kwargs["pin_memory"] = False
+    return _orig_dataloader_init(self, *args, **kwargs)
+torch.utils.data.DataLoader.__init__ = _cpu_dataloader_init
+
 import uvicorn
 from main import app
 
