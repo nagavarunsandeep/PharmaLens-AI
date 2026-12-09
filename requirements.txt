@@ -1,0 +1,12 @@
+﻿pandas
+numpy
+scikit-learn
+xgboost
+shap
+rapidfuzz
+joblib
+fastapi
+uvicorn
+python-multipart
+pillow
+easyocr
