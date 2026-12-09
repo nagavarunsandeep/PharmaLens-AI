@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "scripts": {
     "live": ".\\venv2\\Scripts\\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload",
-    "metrices": ".\\venv2\\Scripts\\python.exe 06_evaluate_metrics.py"
+    "metrices": ".\\venv2\\Scripts\\python.exe 06_evaluate_metrics.py",
+    "git": "git add . && (git commit -m \"Update PharmaLens AI\" || echo No new changes) && git push origin main",
+    "face": "git add . && (git commit -m \"Deploy PharmaLens AI to Hugging Face\" || echo No new changes) && git push hf main --force"
   }
 }
