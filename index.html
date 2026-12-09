@@ -991,7 +991,7 @@
 
   <script>
     // Auto-detect API base URL so both FastAPI (:8000) and Live Server (:5500) work seamlessly
-    const API_BASE = (window.location.port === '8000') ? '' : 'http://127.0.0.1:8000';
+    const API_BASE = (window.location.port === '5500' || window.location.protocol === 'file:') ? 'http://127.0.0.1:8000' : '';
 
     // Shared UI state
     let cameraStream = null;
