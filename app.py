@@ -8,9 +8,11 @@ try:
     import spaces
 
     @spaces.GPU
-    def _zerogpu_warmup():
-        return "ready"
-except ImportError:
+    def _gpu_startup_check():
+        return True
+
+    _gpu_startup_check()
+except Exception:
     pass
 
 if __name__ == "__main__":
