@@ -1,4 +1,5 @@
 ﻿import io
+import json
 import os
 import re
 import sqlite3
@@ -23,12 +24,41 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+def _build_tree_explainer(xgb_model):
+    try:
+        return shap.TreeExplainer(xgb_model)
+    except ValueError:
+        # Newer XGBoost serializes multi-class base_score as a stringified list/array
+        # which older SHAP versions try to pass directly to float().
+        try:
+            raw_json = xgb_model.save_raw("json")
+            if isinstance(raw_json, (bytes, bytearray)):
+                cfg = json.loads(raw_json.decode("utf-8"))
+            else:
+                cfg = json.loads(str(raw_json))
+
+            params = cfg.get("learner", {}).get("learner_model_param", {})
+            bs = params.get("base_score")
+            if isinstance(bs, str) and bs.strip().startswith("["):
+                cleaned = bs.strip().strip("[]").replace(",", " ")
+                vals = [float(x) for x in cleaned.split() if x]
+                if vals:
+                    params["base_score"] = str(float(np.mean(vals)))
+                    patched_model = xgb.XGBClassifier()
+                    patched_model.load_model(bytearray(json.dumps(cfg), "utf-8"))
+                    return shap.TreeExplainer(patched_model)
+        except Exception:
+            pass
+        return None
+
+
 # 1. Load Disease Classifier & TreeSHAP
 model = xgb.XGBClassifier()
 model.load_model("artifacts/xgb_disease_model.json")
 meta = joblib.load("artifacts/disease_metadata.joblib")
 le, FEATURES = meta["label_encoder"], meta["feature_names"]
-explainer = shap.TreeExplainer(model)
+explainer = _build_tree_explainer(model)
 
 # 2. Load EasyOCR Detector/Reader
 ocr_reader = easyocr.Reader(["en"], gpu=False)
@@ -92,11 +122,14 @@ STOP_WORDS = {
     "store", "cool", "place", "keep", "reach", "children", "india", "pharma",
 }
 
+
 class OCRRequest(BaseModel):
     raw_text: str
 
+
 class SymptomRequest(BaseModel):
     symptoms: list[str]
+
 
 class DosageRequest(BaseModel):
     age: int
@@ -108,17 +141,21 @@ class DosageRequest(BaseModel):
     pediatric_mg_per_kg: float = 40.0
     renal_fraction_fe: float = 0.0
 
+
 class DDIRequest(BaseModel):
     drugs: list[str]
     allergies: list[str] = []
+
 
 @app.get("/")
 def serve_ui():
     return FileResponse("index.html")
 
+
 @app.get("/api/v1/symptoms")
 def get_symptoms():
     return {"symptoms": sorted(FEATURES)}
+
 
 def find_composition_match(token_lower: str, detected_mg: float | None):
     """Find a medicine_details row whose Composition contains the drug token."""
@@ -131,6 +168,7 @@ def find_composition_match(token_lower: str, detected_mg: float | None):
             if best_row is None:
                 best_row = row
     return best_row
+
 
 @app.post("/api/v1/ocr/image")
 async def ocr_image(file: UploadFile = File(...)):
@@ -161,6 +199,7 @@ async def ocr_image(file: UploadFile = File(...)):
     parsed["ocr_lines"] = lines
     parsed["engine"] = "EasyOCR + Fine-Tuned TrOCR" if trocr_model else "EasyOCR (Server)"
     return parsed
+
 
 @app.post("/api/v1/ocr/parse")
 def parse_ocr(req: OCRRequest):
@@ -288,6 +327,7 @@ def parse_ocr(req: OCRRequest):
         "details": details if best_score >= 65.0 else None,
     }
 
+
 @app.post("/api/v1/predict/disease")
 def predict_disease(req: SymptomRequest):
     symptom_set = {s.strip().lower() for s in req.symptoms}
@@ -301,19 +341,24 @@ def predict_disease(req: SymptomRequest):
         for i in top3_idx
     ]
 
-    shap_vals = explainer.shap_values(x_vec)
-    if isinstance(shap_vals, list):
-        class_shap = shap_vals[top_class][0]
-    elif shap_vals.ndim == 3:
-        class_shap = shap_vals[0, :, top_class]
-    else:
-        class_shap = shap_vals[0]
+    explanation = []
+    if explainer is not None:
+        try:
+            shap_vals = explainer.shap_values(x_vec)
+            if isinstance(shap_vals, list):
+                class_shap = shap_vals[top_class][0]
+            elif shap_vals.ndim == 3:
+                class_shap = shap_vals[0, :, top_class]
+            else:
+                class_shap = shap_vals[0]
 
-    top_feat_idx = np.argsort(np.abs(class_shap))[::-1][:6]
-    explanation = [
-        {"symptom": FEATURES[int(i)], "shap_value": round(float(class_shap[int(i)]), 4)}
-        for i in top_feat_idx
-    ]
+            top_feat_idx = np.argsort(np.abs(class_shap))[::-1][:6]
+            explanation = [
+                {"symptom": FEATURES[int(i)], "shap_value": round(float(class_shap[int(i)]), 4)}
+                for i in top_feat_idx
+            ]
+        except Exception:
+            explanation = []
 
     top_disease = predictions[0]["disease"]
     with sqlite3.connect(DB_PATH) as conn:
@@ -328,6 +373,7 @@ def predict_disease(req: SymptomRequest):
         "shap_explanation": explanation,
         "recommended_drugs": [{"drug": d[0], "avg_rating": d[1], "reviews": d[2]} for d in drugs]
     }
+
 
 @app.post("/api/v1/safety/dosage")
 def verify_dosage(req: DosageRequest):
@@ -362,6 +408,7 @@ def verify_dosage(req: DosageRequest):
         "alert_tier": tier,
         "toxicity_guidance": side_effects
     }
+
 
 @app.post("/api/v1/safety/ddi")
 def check_ddi(req: DDIRequest):
