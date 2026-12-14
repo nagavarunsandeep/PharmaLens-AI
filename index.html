@@ -3,22 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0F2A4A" />
+  <meta name="theme-color" content="#0B2545" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>PharmaLens AI — Flutter Material 3 Clinical Suite</title>
+  <title>PharmaLens AI — Clinical Suite V4.1</title>
   <style>
     :root {
-      --navy-900: #081A30;
-      --navy-800: #0F2A4A;
-      --navy-700: #173D69;
-      --teal-700: #09585B;
+      --navy-950: #06162B;
+      --navy-900: #0B2545;
+      --navy-800: #13315C;
+      --navy-700: #1D4378;
+      --teal-700: #085A5E;
       --teal-600: #0D7377;
+      --teal-500: #14919B;
       --teal-50: #EBF7F7;
-      --m3-surface: #F4F7FB;
-      --m3-card: #FFFFFF;
-      --m3-container: #E8EEF6;
-      --m3-indicator: #CDE8E8;
+      --surface: #F3F6FA;
+      --card: #FFFFFF;
+      --container: #E8EEF5;
+      --indicator: #CDE8E8;
       --border: #DCE4EE;
       --text: #0F172A;
       --muted: #475569;
@@ -37,150 +39,199 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    body {
-      font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
-      background: var(--m3-surface);
+
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      overflow-x: hidden;
+      background: var(--surface);
       color: var(--text);
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
+      font-family: 'Inter', 'Roboto', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
       line-height: 1.5;
-      padding-bottom: env(safe-area-inset-bottom);
     }
 
-    /* Material 3 Top AppBar */
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ============================================================
+       SLEEK SINGLE-ROW NATIVE APPBAR (62px PC / 56px Mobile)
+       ============================================================ */
     .app-header {
-      background: var(--navy-800);
+      flex: 0 0 auto;
+      background: var(--navy-900);
       color: #FFFFFF;
-      box-shadow: 0 3px 12px rgba(8, 26, 48, 0.22);
-      position: sticky;
-      top: 0;
+      box-shadow: 0 2px 10px rgba(6, 22, 43, 0.24);
       z-index: 45;
       padding-top: env(safe-area-inset-top);
     }
+
     .header-inner {
-      max-width: 1260px;
+      max-width: 1180px;
+      height: 62px;
       margin: 0 auto;
-      padding: 12px 18px;
+      padding: 0 18px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      flex-wrap: nowrap;
+      overflow: hidden;
     }
-    .header-left { display: flex; align-items: center; gap: 10px; }
-    .back-home-btn {
-      appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.12);
-      color: #FFFFFF;
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 700;
-      padding: 8px 13px;
-      border-radius: 999px;
-      cursor: pointer;
-      display: inline-flex;
+
+    .brand {
+      display: flex;
       align-items: center;
-      gap: 6px;
-      transition: background 0.15s;
+      gap: 10px;
+      min-width: 0;
+      flex-shrink: 1;
     }
-    .back-home-btn:hover { background: rgba(255, 255, 255, 0.22); }
-    .brand { display: flex; align-items: center; gap: 11px; }
+
     .brand-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 14px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
       background: var(--teal-600);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
     }
-    .brand-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .brand-title { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.01em; }
+
+    .brand-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: #FFFFFF;
+      white-space: nowrap;
+    }
+
     .version-badge {
-      font-size: 0.66rem;
+      font-size: 10px;
       font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      letter-spacing: 0.04em;
       background: rgba(13, 115, 119, 0.95);
       border: 1px solid rgba(94, 234, 212, 0.45);
       color: #E6FFFA;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 999px;
+      flex-shrink: 0;
     }
-    .brand-sub { font-size: 0.76rem; color: #CBD5E1; margin-top: 1px; }
-    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .flutter-btn {
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(6, 22, 43, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #BAE6FD;
+      white-space: nowrap;
+    }
+
+    .status-pill.online {
+      background: rgba(6, 78, 59, 0.92);
+      border-color: rgba(52, 211, 153, 0.5);
+      color: #A7F3D0;
+    }
+
+    .status-pill.offline {
+      background: rgba(120, 53, 15, 0.92);
+      border-color: rgba(251, 191, 36, 0.5);
+      color: #FDE68A;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38BDF8;
+      flex-shrink: 0;
+    }
+    .status-pill.online .status-dot { background: #34D399; }
+    .status-pill.offline .status-dot { background: #FBBF24; }
+
+    .status-text-mobile { display: none; }
+    .status-text-pc { display: inline; }
+
+    .dart-btn {
       appearance: none;
-      border: 1px solid rgba(125, 211, 252, 0.45);
+      border: 1px solid rgba(125, 211, 252, 0.4);
       background: rgba(14, 116, 144, 0.45);
       color: #E0F2FE;
       font-family: inherit;
-      font-size: 0.76rem;
+      font-size: 12px;
       font-weight: 700;
-      padding: 7px 12px;
+      padding: 6px 10px;
       border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.15s;
     }
-    .flutter-btn:hover { background: rgba(14, 116, 144, 0.72); }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 7px 13px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 600;
-      background: rgba(8, 26, 48, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.4);
-      color: #BAE6FD;
-    }
-    .status-pill.online {
-      background: rgba(6, 78, 59, 0.92);
-      border-color: rgba(52, 211, 153, 0.55);
-      color: #A7F3D0;
-    }
-    .status-pill.offline {
-      background: rgba(120, 53, 15, 0.92);
-      border-color: rgba(251, 191, 36, 0.55);
-      color: #FDE68A;
-    }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #38BDF8; flex-shrink: 0; }
-    .status-pill.online .status-dot { background: #34D399; }
-    .status-pill.offline .status-dot { background: #FBBF24; }
+    .dart-btn:hover { background: rgba(14, 116, 144, 0.72); }
 
-    /* Main Container */
-    .main-wrap {
-      flex: 1;
+    /* ============================================================
+       MAIN SCROLLABLE VIEWPORT (NATIVE APP SHELL)
+       ============================================================ */
+    .main-scroll {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
       width: 100%;
-      max-width: 1260px;
-      margin: 0 auto;
-      padding: 20px 18px 40px;
     }
 
-    /* Desktop 5-Tab Navigation Bar */
+    .main-wrap {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 18px 28px;
+    }
+
+    /* Desktop Material 3 Horizontal Tab Bar */
     .tabs-nav {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 10px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
+
     .tab-btn {
       appearance: none;
       border: 1px solid var(--border);
-      background: var(--m3-card);
+      background: var(--card);
       color: #334155;
       font-family: inherit;
       font-size: 0.85rem;
       font-weight: 700;
-      padding: 12px 12px;
-      border-radius: 16px;
+      padding: 11px 10px;
+      border-radius: 14px;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -189,12 +240,12 @@
       transition: all 0.16s ease;
       text-align: center;
     }
-    .tab-btn:hover { background: var(--m3-container); color: var(--navy-800); }
+    .tab-btn:hover { background: var(--container); color: var(--navy-900); }
     .tab-btn.active {
-      background: var(--navy-800);
+      background: var(--navy-900);
       color: #FFFFFF;
-      border-color: var(--navy-800);
-      box-shadow: 0 6px 16px rgba(15, 42, 74, 0.22);
+      border-color: var(--navy-900);
+      box-shadow: 0 5px 14px rgba(11, 37, 69, 0.2);
     }
 
     /* Mobile Fixed Flutter Material 3 Bottom NavigationBar */
@@ -207,28 +258,33 @@
       z-index: 50;
       background: #FFFFFF;
       border-top: 1px solid var(--border);
-      box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
-      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+      height: calc(66px + env(safe-area-inset-bottom));
+      padding: 6px 4px env(safe-area-inset-bottom);
       grid-template-columns: repeat(5, 1fr);
+      align-items: center;
     }
+
     .m3-nav-item {
       appearance: none;
       border: none;
       background: transparent;
       color: #475569;
       font-family: inherit;
-      font-size: 0.68rem;
+      font-size: 11px;
       font-weight: 600;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 3px;
-      padding: 4px 2px;
+      padding: 2px;
       cursor: pointer;
+      white-space: nowrap;
     }
+
     .m3-nav-pill {
-      width: 54px;
+      width: 52px;
       height: 28px;
       border-radius: 999px;
       display: flex;
@@ -236,72 +292,46 @@
       justify-content: center;
       transition: background 0.16s ease, color 0.16s ease;
     }
-    .m3-nav-item.active { color: var(--navy-800); font-weight: 800; }
+
+    .m3-nav-item.active { color: var(--navy-900); font-weight: 800; }
     .m3-nav-item.active .m3-nav-pill {
-      background: var(--m3-indicator);
+      background: var(--indicator);
       color: var(--teal-700);
     }
 
-    /* Dual-Mode OCR Switcher */
-    .mode-switcher {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      background: var(--m3-container);
-      padding: 6px;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      margin-bottom: 18px;
-    }
-    .mode-btn {
-      appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      color: #475569;
-      font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 700;
-      padding: 10px 12px;
-      border-radius: 12px;
-      cursor: pointer;
-      transition: all 0.16s ease;
-      text-align: center;
-    }
-    .mode-btn.active {
-      background: var(--m3-card);
-      color: var(--navy-800);
-      border-color: #CBD5E1;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-    }
-    .mode-sub { display: block; font-size: 0.72rem; font-weight: 500; color: #64748B; margin-top: 2px; }
-
-    /* Material 3 Cards & Grids */
+    /* ============================================================
+       CARDS, GRIDS & CONTROLS
+       ============================================================ */
     .card {
-      background: var(--m3-card);
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 20px;
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
       padding: 22px;
     }
+
     .card-header {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 15px;
-      margin-bottom: 18px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
       border-bottom: 1px solid var(--border);
     }
-    .card-title { font-size: 1.2rem; font-weight: 800; color: var(--navy-800); }
-    .card-desc { font-size: 0.86rem; color: var(--muted); margin-top: 4px; max-width: 760px; }
+
+    .card-title { font-size: 1.18rem; font-weight: 800; color: var(--navy-900); line-height: 1.3; }
+    .card-desc { font-size: 0.85rem; color: var(--muted); margin-top: 4px; max-width: 740px; }
+
     .demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-    .demo-label { font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; }
+    .demo-label { font-size: 0.7rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em; }
+
     .chip-btn {
       font-family: inherit;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
-      padding: 7px 12px;
+      padding: 7px 11px;
       border-radius: 999px;
       border: 1px solid #99D5D7;
       background: var(--teal-50);
@@ -311,51 +341,87 @@
     .chip-btn:hover { background: #D7F0F0; }
     .chip-btn.danger { border-color: #FECACA; background: #FEF2F2; color: #991B1B; }
 
+    .mode-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--container);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 9px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+    .mode-btn.active {
+      background: var(--card);
+      color: var(--navy-900);
+      border-color: #CBD5E1;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
+    }
+    .mode-sub { display: block; font-size: 0.71rem; font-weight: 500; color: #64748B; margin-top: 2px; }
+
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr 1.15fr;
-      gap: 22px;
+      gap: 20px;
       align-items: start;
     }
-    .stack { display: flex; flex-direction: column; gap: 13px; }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
-    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 11px; }
-    .row-flex { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
 
-    /* Form Controls */
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .row-flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row-inline { display: flex; gap: 8px; align-items: stretch; flex-wrap: nowrap; }
+
     .field-label {
       display: block;
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: #475569;
       margin-bottom: 5px;
     }
+
     .input, .select {
       width: 100%;
       font-family: inherit;
-      font-size: 0.9rem;
+      font-size: 0.92rem;
       color: var(--text);
       background: #FFFFFF;
       border: 1.5px solid #CBD5E1;
       border-radius: 12px;
-      padding: 10px 13px;
+      padding: 10px 12px;
+      min-height: 44px;
       outline: none;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
     .input:focus, .select:focus {
       border-color: var(--teal-600);
-      box-shadow: 0 0 0 3px rgba(13, 115, 119, 0.15);
+      box-shadow: 0 0 0 3px rgba(13, 115, 119, 0.14);
     }
 
-    /* Buttons */
     .btn {
       font-family: inherit;
       font-size: 0.87rem;
       font-weight: 700;
       padding: 11px 16px;
-      border-radius: 14px;
+      min-height: 44px;
+      border-radius: 13px;
       border: 1px solid transparent;
       cursor: pointer;
       display: inline-flex;
@@ -367,12 +433,12 @@
     .btn-primary { background: var(--teal-600); color: #FFFFFF; }
     .btn-primary:hover { background: var(--teal-700); }
     .btn-primary:disabled { background: #94A3B8; cursor: not-allowed; }
-    .btn-navy { background: var(--navy-800); color: #FFFFFF; }
-    .btn-navy:hover { background: var(--navy-700); }
-    .btn-outline { background: #FFFFFF; color: var(--navy-800); border-color: #CBD5E1; }
+    .btn-navy { background: var(--navy-900); color: #FFFFFF; }
+    .btn-navy:hover { background: var(--navy-800); }
+    .btn-outline { background: #FFFFFF; color: var(--navy-900); border-color: #CBD5E1; }
     .btn-outline:hover { background: #F1F5F9; }
     .btn-danger { background: #DC2626; color: #FFFFFF; }
-    .btn-sm { font-size: 0.76rem; padding: 7px 12px; border-radius: 10px; }
+    .btn-sm { font-size: 0.76rem; padding: 7px 12px; min-height: 36px; border-radius: 10px; }
     .btn-full { width: 100%; }
 
     /* Dropzone */
@@ -384,16 +450,16 @@
       border: 2px dashed #94A3B8;
       border-radius: 16px;
       background: #F8FAFC;
-      padding: 22px 16px;
+      padding: 20px 14px;
       text-align: center;
       cursor: pointer;
     }
     .dropzone:hover, .dropzone.dragover { border-color: var(--teal-600); background: var(--teal-50); }
-    .dropzone-title { font-size: 0.92rem; font-weight: 700; color: var(--navy-800); margin-top: 8px; }
-    .dropzone-sub { font-size: 0.76rem; color: #64748B; margin-top: 4px; margin-bottom: 11px; }
+    .dropzone-title { font-size: 0.9rem; font-weight: 700; color: var(--navy-900); margin-top: 8px; }
+    .dropzone-sub { font-size: 0.75rem; color: #64748B; margin-top: 3px; margin-bottom: 10px; }
     .browse-pill {
       display: inline-block;
-      background: var(--navy-800);
+      background: var(--navy-900);
       color: #FFFFFF;
       font-size: 0.78rem;
       font-weight: 700;
@@ -406,38 +472,39 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 11px 14px;
+      padding: 11px 13px;
       border-radius: 14px;
       background: var(--teal-50);
       border: 1px solid #B2E0E2;
       cursor: pointer;
     }
-    .toggle-box input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--teal-600); }
+    .toggle-box input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--teal-600); flex-shrink: 0; }
 
     .vision-details {
       border: 1px solid #CBD5E1;
       border-radius: 14px;
       background: #F8FAFC;
-      padding: 10px 14px;
+      padding: 10px 13px;
     }
     .vision-details summary {
       font-size: 0.8rem;
       font-weight: 700;
-      color: var(--navy-800);
+      color: var(--navy-900);
       cursor: pointer;
       list-style: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
     .vision-details summary::-webkit-details-marker { display: none; }
     .vision-details-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.76rem; color: #475569; }
 
-    .preview-box { border: 1px solid var(--border); border-radius: 14px; background: #F8FAFC; padding: 12px; }
+    .preview-box { border: 1px solid var(--border); border-radius: 14px; background: #F8FAFC; padding: 11px; }
     .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 0.76rem; font-weight: 600; color: #475569; }
-    .preview-img { width: 100%; max-height: 210px; object-fit: contain; border-radius: 10px; background: #FFFFFF; border: 1px solid var(--border); display: block; }
+    .preview-img { width: 100%; max-height: 200px; object-fit: contain; border-radius: 10px; background: #FFFFFF; border: 1px solid var(--border); display: block; }
     .camera-box { border-radius: 14px; overflow: hidden; background: #0F172A; border: 1px solid #334155; }
-    .camera-video { width: 100%; max-height: 230px; object-fit: cover; display: block; }
+    .camera-video { width: 100%; max-height: 220px; object-fit: cover; display: block; }
     .camera-controls { padding: 10px; display: flex; justify-content: center; gap: 10px; }
 
     /* Output Panels */
@@ -445,68 +512,69 @@
       background: #F8FAFC;
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
-      min-height: 360px;
+      padding: 15px;
+      min-height: 320px;
     }
-    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-    .panel-title { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--navy-800); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .panel-title { font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--navy-900); }
     .panel-badge { font-size: 0.72rem; font-weight: 600; color: #64748B; }
-    .empty-state { text-align: center; padding: 48px 18px; color: #64748B; font-size: 0.88rem; }
-    .raw-ocr-box { background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 12px; padding: 11px 13px; margin-bottom: 12px; }
+    .empty-state { text-align: center; padding: 40px 14px; color: #64748B; font-size: 0.86rem; }
+
+    .raw-ocr-box { background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
     .raw-ocr-pre {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.79rem;
+      font-size: 0.78rem;
       color: #1E293B;
       margin-top: 5px;
-      max-height: 130px;
+      max-height: 120px;
       overflow-y: auto;
       white-space: pre-wrap;
       word-break: break-word;
     }
 
     /* Detailed Medicine Panel */
-    .detail-panel { margin-top: 22px; border-top: 2px solid var(--border); padding-top: 20px; }
-    .detail-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-    .detail-title { font-size: 1.08rem; font-weight: 800; color: var(--navy-800); }
-    .detail-card { background: #F8FAFC; border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
-    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
-    .detail-subbox { background: #FFFFFF; border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; font-size: 0.84rem; }
-    .detail-subbox h4 { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--navy-800); margin-bottom: 7px; }
+    .detail-panel { margin-top: 20px; border-top: 2px solid var(--border); padding-top: 18px; }
+    .detail-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .detail-title { font-size: 1.05rem; font-weight: 800; color: var(--navy-900); }
+    .detail-card { background: #F8FAFC; border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .detail-subbox { background: #FFFFFF; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 0.83rem; }
+    .detail-subbox h4 { font-size: 0.71rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--navy-900); margin-bottom: 6px; }
     .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .effect-tag { font-size: 0.74rem; font-weight: 600; background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; padding: 3px 9px; border-radius: 999px; }
-    .precaution-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
-    .precaution-tile { background: #FFFFFF; border: 1px solid var(--border); border-radius: 10px; padding: 10px 11px; font-size: 0.79rem; }
-    .precaution-tile strong { display: block; font-size: 0.67rem; text-transform: uppercase; letter-spacing: 0.04em; color: #64748B; margin-bottom: 3px; }
+    .effect-tag { font-size: 0.73rem; font-weight: 600; background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; padding: 3px 9px; border-radius: 999px; }
+    .precaution-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 12px; }
+    .precaution-tile { background: #FFFFFF; border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; font-size: 0.78rem; }
+    .precaution-tile strong { display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.04em; color: #64748B; margin-bottom: 2px; }
 
-    /* Cards, Badges & 4-Tier Alerts */
-    .med-card { background: #FFFFFF; border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 11px; }
+    /* Cards, Badges & Alerts */
+    .med-card { background: #FFFFFF; border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 10px; }
     .med-card.warn { border-color: var(--amber-bd); }
-    .badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+    .badge { display: inline-block; font-size: 0.69rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
     .badge-green { background: var(--green-bg); color: var(--green-tx); border: 1px solid var(--green-bd); }
     .badge-blue { background: var(--blue-bg); color: var(--blue-tx); border: 1px solid var(--blue-bd); }
     .badge-amber { background: var(--amber-bg); color: var(--amber-tx); border: 1px solid var(--amber-bd); }
     .badge-red { background: var(--red-bg); color: var(--red-tx); border: 1px solid var(--red-bd); }
     .badge-teal { background: var(--teal-50); color: var(--teal-700); border: 1px solid #99D5D7; }
 
-    .alert-box { border-radius: 14px; padding: 13px 15px; border: 1.5px solid var(--border); font-size: 0.85rem; }
+    .alert-box { border-radius: 13px; padding: 12px 14px; border: 1.5px solid var(--border); font-size: 0.84rem; }
     .alert-green { background: var(--green-bg); border-color: var(--green-bd); color: var(--green-tx); }
     .alert-blue { background: var(--blue-bg); border-color: var(--blue-bd); color: var(--blue-tx); }
     .alert-amber { background: var(--amber-bg); border-color: var(--amber-bd); color: var(--amber-tx); }
     .alert-red { background: var(--red-bg); border-color: var(--red-bd); color: var(--red-tx); }
 
-    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 11px 0; }
-    .metric-tile { background: #FFFFFF; border: 1px solid var(--border); border-radius: 12px; padding: 10px 11px; }
-    .metric-label { font-size: 0.67rem; font-weight: 700; text-transform: uppercase; color: #64748B; }
-    .metric-val { font-size: 1.02rem; font-weight: 800; color: var(--navy-800); margin-top: 2px; }
-    .metric-sub { font-size: 0.7rem; color: #64748B; margin-top: 2px; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+    .metric-tile { background: #FFFFFF; border: 1px solid var(--border); border-radius: 11px; padding: 9px 10px; }
+    .metric-label { font-size: 0.66rem; font-weight: 700; text-transform: uppercase; color: #64748B; }
+    .metric-val { font-size: 0.98rem; font-weight: 800; color: var(--navy-900); margin-top: 2px; }
+    .metric-sub { font-size: 0.69rem; color: #64748B; margin-top: 2px; }
 
     /* Symptom Chips & SHAP Bars */
     .symptom-grid {
-      max-height: 240px;
+      max-height: 220px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 11px;
+      padding: 10px;
       background: #FFFFFF;
       display: flex;
       flex-wrap: wrap;
@@ -515,22 +583,22 @@
     }
     .sym-chip {
       font-family: inherit;
-      font-size: 0.77rem;
+      font-size: 0.78rem;
       font-weight: 600;
-      padding: 6px 11px;
+      padding: 7px 11px;
       border-radius: 999px;
       border: 1px solid #CBD5E1;
       background: #F8FAFC;
       color: #334155;
       cursor: pointer;
     }
-    .sym-chip.selected { background: var(--navy-800); border-color: var(--navy-800); color: #FFFFFF; }
-    .selected-bar { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+    .sym-chip.selected { background: var(--navy-900); border-color: var(--navy-900); color: #FFFFFF; }
+    .selected-bar { display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px; }
     .sel-pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      background: var(--navy-800);
+      background: var(--navy-900);
       color: #FFFFFF;
       font-size: 0.73rem;
       font-weight: 600;
@@ -538,11 +606,13 @@
       border-radius: 999px;
       cursor: pointer;
     }
+
     .prog-track { width: 100%; height: 9px; border-radius: 999px; background: #E2E8F0; overflow: hidden; margin-top: 5px; }
-    .prog-fill { height: 100%; border-radius: 999px; background: var(--teal-600); }
-    .shap-row { display: grid; grid-template-columns: 1.25fr 1.35fr 60px; align-items: center; gap: 8px; font-size: 0.76rem; margin-bottom: 7px; }
+    .prog-fill { height: 100%; border-radius: 999px; background: var(--teal-600); transition: width 0.25s ease; }
+
+    .shap-row { display: grid; grid-template-columns: 1.25fr 1.35fr 56px; align-items: center; gap: 8px; font-size: 0.75rem; margin-bottom: 7px; }
     .shap-label { text-align: right; font-weight: 600; color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .shap-track { display: grid; grid-template-columns: 1fr 2px 1fr; align-items: center; height: 16px; background: #F1F5F9; border-radius: 6px; overflow: hidden; }
+    .shap-track { display: grid; grid-template-columns: 1fr 2px 1fr; align-items: center; height: 15px; background: #F1F5F9; border-radius: 6px; overflow: hidden; }
     .shap-neg-wrap { display: flex; justify-content: flex-end; height: 100%; }
     .shap-pos-wrap { display: flex; justify-content: flex-start; height: 100%; }
     .shap-axis { background: #64748B; height: 100%; }
@@ -555,64 +625,65 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(8, 26, 48, 0.72);
+      background: rgba(6, 22, 43, 0.74);
       z-index: 70;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
     }
     .modal-card {
       background: #FFFFFF;
-      border-radius: 20px;
+      border-radius: 18px;
       max-width: 820px;
       width: 100%;
-      max-height: 86dvh;
+      max-height: 85dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      box-shadow: 0 20px 44px rgba(8, 26, 48, 0.35);
+      box-shadow: 0 20px 44px rgba(6, 22, 43, 0.35);
     }
     .modal-head {
-      background: var(--navy-800);
+      background: var(--navy-900);
       color: #FFFFFF;
-      padding: 14px 18px;
+      padding: 13px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      flex-wrap: wrap;
     }
     .modal-body {
-      padding: 16px;
+      padding: 15px;
       overflow-y: auto;
       background: #0F172A;
       color: #E2E8F0;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       line-height: 1.48;
       white-space: pre;
     }
 
-    /* Toast */
+    /* Single Deduplicated Toast */
     #toast-container {
       position: fixed;
-      bottom: 78px;
+      bottom: 24px;
       right: 16px;
       z-index: 65;
-      max-width: 380px;
+      max-width: 360px;
       width: calc(100% - 32px);
       pointer-events: none;
     }
     .toast-item {
       pointer-events: auto;
-      padding: 11px 15px;
-      border-radius: 14px;
+      padding: 11px 14px;
+      border-radius: 13px;
       font-size: 0.8rem;
       font-weight: 600;
       color: #FFFFFF;
       box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
     }
-    .toast-info { background: var(--navy-800); }
+    .toast-info { background: var(--navy-900); }
     .toast-success { background: #047857; }
     .toast-warn { background: #B45309; }
     .toast-error { background: #B91C1C; }
@@ -631,456 +702,503 @@
     .divider { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
     .hidden { display: none !important; }
 
-    /* Footer */
-    .app-footer { background: #FFFFFF; border-top: 1px solid var(--border); padding: 14px 18px; font-size: 0.76rem; color: #475569; }
-    .footer-inner { max-width: 1260px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+    /* Footer inside scroll area */
+    .app-footer {
+      margin-top: 22px;
+      padding: 14px 4px 6px;
+      border-top: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: #64748B;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+    }
 
-    /* Responsive Mobile App Shell (<= 820px) */
+    /* ============================================================
+       MOBILE NATIVE APP ADAPTATION (<= 820px)
+       ============================================================ */
     @media (max-width: 820px) {
-      body { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+      .header-inner {
+        height: 56px;
+        padding: 0 12px;
+        gap: 6px;
+      }
+      .brand-title { font-size: 16px; }
+      .status-text-pc { display: none; }
+      .status-text-mobile { display: inline; }
+      .status-pill { padding: 5px 9px; font-size: 11.5px; }
+      .dart-btn { padding: 5px 9px; font-size: 11.5px; }
+
       .tabs-nav { display: none; }
       .m3-bottom-nav { display: grid; }
-      .main-wrap { padding: 12px 10px 20px; }
+
+      .main-wrap {
+        padding: 12px 12px calc(92px + env(safe-area-inset-bottom));
+      }
+
       .card { border-radius: 18px; padding: 15px; }
-      .grid-2, .detail-grid { grid-template-columns: 1fr; }
+      .card-title { font-size: 1.08rem; }
+      .grid-2, .detail-grid { grid-template-columns: 1fr; gap: 16px; }
       .metrics-grid { grid-template-columns: 1fr; }
       .precaution-grid { grid-template-columns: repeat(2, 1fr); }
-      .app-footer { margin-bottom: 6px; }
+
+      /* Prevent iOS/Android auto-zoom on form controls */
+      .input, .select { font-size: 16px; min-height: 44px; }
+
+      #toast-container {
+        bottom: calc(80px + env(safe-area-inset-bottom));
+        left: 16px;
+        right: 16px;
+        max-width: none;
+      }
     }
+
     @media (max-width: 520px) {
       .row-2, .row-3, .mode-switcher, .precaution-grid { grid-template-columns: 1fr; }
-      .brand-sub { display: none; }
+      .brand-title { font-size: 15.5px; }
+      .version-badge { font-size: 9.5px; padding: 2px 6px; }
     }
   </style>
 </head>
 <body>
 
-  <!-- MATERIAL 3 TOP APPBAR -->
+  <!-- SLEEK SINGLE-ROW NATIVE APPBAR (NO BACK BUTTON) -->
   <header class="app-header">
     <div class="header-inner">
-      <div class="header-left">
-        <button id="appbar-back-btn" type="button" class="back-home-btn hidden" onclick="goBackToOcrHome()" aria-label="Back to OCR Home">
-          &larr; OCR Home
-        </button>
-        <div class="brand">
-          <div class="brand-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 2v7.31"></path><path d="M14 9.3V2"></path><path d="M8.5 2h7"></path>
-              <path d="M14 9.3a6.5 6.5 0 1 1-4 0"></path><path d="M5.52 16h12.96"></path>
-            </svg>
-          </div>
-          <div>
-            <div class="brand-title-row">
-              <span class="brand-title">PharmaLens AI</span>
-              <span class="version-badge">FLUTTER M3 SUITE V4.0</span>
-            </div>
-            <p class="brand-sub">Dual-Mode OCR, Disease XAI, Pediatric BSA / Geriatric CrCl, DDI &amp; Pillbox</p>
-          </div>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 2v7.31"></path><path d="M14 9.3V2"></path><path d="M8.5 2h7"></path>
+            <path d="M14 9.3a6.5 6.5 0 1 1-4 0"></path><path d="M5.52 16h12.96"></path>
+          </svg>
+        </div>
+        <div class="brand-title-wrap">
+          <span class="brand-title">PharmaLens AI</span>
+          <span class="version-badge">V4.1</span>
         </div>
       </div>
 
       <div class="header-actions">
-        <button type="button" class="flutter-btn" onclick="openFlutterModal()">
-          Flutter App (.dart)
-        </button>
         <div id="backend-pill" class="status-pill">
           <span class="status-dot"></span>
-          <span id="backend-pill-text">Checking FastAPI...</span>
+          <span id="backend-text-pc" class="status-text-pc">Checking...</span>
+          <span id="backend-text-mob" class="status-text-mobile">Checking</span>
         </div>
+        <button type="button" class="dart-btn" onclick="openFlutterModal()" aria-label="View Flutter Dart Source">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+          <span>Dart</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- DEDUPLICATED TOAST CONTAINER -->
+  <!-- SINGLE DEDUPLICATED TOAST -->
   <div id="toast-container" aria-live="polite"></div>
 
-  <!-- MAIN WORKSPACE -->
-  <main class="main-wrap">
+  <!-- MAIN SCROLLABLE APP VIEWPORT -->
+  <main class="main-scroll" id="main-scroll">
+    <div class="main-wrap">
 
-    <!-- DESKTOP 5-TAB NAVIGATION -->
-    <nav class="tabs-nav" aria-label="Clinical Modules">
-      <button id="tab-btn-ocr" class="tab-btn active" onclick="switchTab('ocr')">1. OCR Home</button>
-      <button id="tab-btn-symptom" class="tab-btn" onclick="switchTab('symptom')">2. Disease &amp; XAI</button>
-      <button id="tab-btn-dosage" class="tab-btn" onclick="switchTab('dosage')">3. Dosage Safety</button>
-      <button id="tab-btn-ddi" class="tab-btn" onclick="switchTab('ddi')">4. DDI &amp; Allergy</button>
-      <button id="tab-btn-pillbox" class="tab-btn" onclick="switchTab('pillbox')">5. My Pillbox</button>
-    </nav>
+      <!-- DESKTOP 5-TAB MATERIAL 3 NAVIGATION -->
+      <nav class="tabs-nav" aria-label="Clinical Modules">
+        <button id="tab-btn-ocr" class="tab-btn active" onclick="switchTab('ocr')">1. OCR Scan</button>
+        <button id="tab-btn-symptom" class="tab-btn" onclick="switchTab('symptom')">2. Disease XAI</button>
+        <button id="tab-btn-dosage" class="tab-btn" onclick="switchTab('dosage')">3. Dose Safety</button>
+        <button id="tab-btn-ddi" class="tab-btn" onclick="switchTab('ddi')">4. DDI &amp; Allergy</button>
+        <button id="tab-btn-pillbox" class="tab-btn" onclick="switchTab('pillbox')">5. My Pillbox</button>
+      </nav>
 
-    <!-- =================================================== -->
-    <!-- TAB 1: DUAL-MODE PRESCRIPTION & TABLET-LABEL OCR    -->
-    <!-- =================================================== -->
-    <section id="panel-ocr" class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Dual-Mode Prescription &amp; Tablet-Label OCR</h2>
-          <p class="card-desc">Fetches structured drug details, RxNorm RxCUI codes, composition, uses, side effects, and toxicity warnings. <strong>Tablet Strip Mode</strong> sends 100% untouched photos to EasyOCR; <strong>Handwritten Rx Mode</strong> optimizes cursive prescriptions.</p>
-        </div>
-        <div class="demo-bar">
-          <span class="demo-label">Quick Demos:</span>
-          <button type="button" class="chip-btn" onclick="loadOcrDemo('doxofylline')">Doxofylline 400mg Strip</button>
-          <button type="button" class="chip-btn" onclick="loadOcrDemo('stevol')">Prochlorperazine 5mg Strip</button>
-          <button type="button" class="chip-btn" onclick="loadOcrDemo('himox')">Handwritten Amoxicillin 500mg TID</button>
-        </div>
-      </div>
-
-      <!-- STRICT 2-MODE SEGMENTED SWITCHER -->
-      <div class="mode-switcher" role="tablist" aria-label="OCR Mode">
-        <button id="mode-btn-strip" type="button" class="mode-btn active" onclick="setOcrMode('strip')">
-          Tablet Strip / Blister Pack
-          <span class="mode-sub">Sends 100% untouched original photo directly to FastAPI EasyOCR + RxNorm</span>
-        </button>
-        <button id="mode-btn-rx" type="button" class="mode-btn" onclick="setOcrMode('rx')">
-          Handwritten Doctor Prescription
-          <span class="mode-sub">Dedicated cursive pipeline with optional contrast enhance &amp; Gemini Vision key</span>
-        </button>
-      </div>
-
-      <div class="grid-2">
-        <!-- Left Column -->
-        <div class="stack">
-          <input type="file" id="ocr-file-input" accept="image/*" style="display:none" onchange="handleOcrFile(event)" />
-          <label for="ocr-file-input" id="dropzone" class="dropzone">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0D7377" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" y1="3" x2="12" y2="15"></line>
-            </svg>
-            <div id="dropzone-title" class="dropzone-title">Click to upload or drag &amp; drop tablet strip / blister photo</div>
-            <div class="dropzone-sub">Supports JPG, PNG, WEBP &bull; Decoded in volatile memory, never stored on disk</div>
-            <span class="browse-pill">Browse Image File</span>
-          </label>
-
-          <div id="ocr-preview-box" class="preview-box hidden">
-            <div class="preview-head">
-              <span id="ocr-file-meta">Ready for EasyOCR + TrOCR</span>
-              <button type="button" class="btn btn-outline btn-sm" onclick="clearOcrFile()">Remove</button>
-            </div>
-            <img id="ocr-preview-img" class="preview-img" src="" alt="Uploaded medicine preview" />
+      <!-- =================================================== -->
+      <!-- TAB 1: DUAL-MODE PRESCRIPTION & TABLET-LABEL OCR    -->
+      <!-- =================================================== -->
+      <section id="panel-ocr" class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Dual-Mode Prescription &amp; Tablet-Label OCR</h2>
+            <p class="card-desc">Extracts full text, canonical RxNorm RxCUI codes, composition, uses, side effects, and toxicity warnings. <strong>Tablet Strip Mode</strong> sends untouched original photos to FastAPI EasyOCR; <strong>Handwritten Rx Mode</strong> optimizes cursive prescriptions.</p>
           </div>
+          <div class="demo-bar">
+            <span class="demo-label">Quick Demos:</span>
+            <button type="button" class="chip-btn" onclick="loadOcrDemo('doxofylline')">Doxofylline 400mg Strip</button>
+            <button type="button" class="chip-btn" onclick="loadOcrDemo('stevol')">Prochlorperazine 5mg Strip</button>
+            <button type="button" class="chip-btn" onclick="loadOcrDemo('himox')">Handwritten Himox 500mg TID</button>
+          </div>
+        </div>
 
-          <!-- HANDWRITTEN RX ONLY CONTROLS -->
-          <div id="rx-only-controls" class="stack hidden">
-            <label class="toggle-box">
-              <div>
-                <div style="font-size:0.83rem;font-weight:700;color:#0F2A4A;">Gentle Cursive Contrast &amp; Upscale (Optional)</div>
-                <div style="font-size:0.73rem;color:#475569;">Upscales faint cursive scripts &amp; applies gentle contrast stretch before EasyOCR/TrOCR</div>
-              </div>
-              <input id="ocr-enhance-toggle" type="checkbox" checked />
+        <div class="mode-switcher" role="tablist" aria-label="OCR Mode">
+          <button id="mode-btn-strip" type="button" class="mode-btn active" onclick="setOcrMode('strip')">
+            Tablet Strip / Blister Pack
+            <span class="mode-sub">Sends 100% untouched photo to FastAPI EasyOCR</span>
+          </button>
+          <button id="mode-btn-rx" type="button" class="mode-btn" onclick="setOcrMode('rx')">
+            Handwritten Rx
+            <span class="mode-sub">Cursive mode with optional contrast &amp; Gemini key</span>
+          </button>
+        </div>
+
+        <div class="grid-2">
+          <div class="stack">
+            <input type="file" id="ocr-file-input" accept="image/*" style="display:none" onchange="handleOcrFile(event)" />
+            <label for="ocr-file-input" id="dropzone" class="dropzone">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0D7377" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <div id="dropzone-title" class="dropzone-title">Upload or drag &amp; drop tablet strip photo</div>
+              <div class="dropzone-sub">JPG, PNG, WEBP &bull; Decoded in volatile RAM, never stored</div>
+              <span class="browse-pill">Browse Image File</span>
             </label>
 
-            <details class="vision-details">
-              <summary>
-                <span>Boost Cursive Handwriting to 95%+ (Optional Gemini Vision Key)</span>
-                <span id="gemini-key-badge" class="badge badge-teal">Not Set</span>
-              </summary>
-              <div class="vision-details-body">
-                <p style="margin-bottom:8px;">Optional: Paste a Google Gemini API key (stored only in browser <code>localStorage</code>) to automatically rescue messy doctor cursive handwriting when EasyOCR confidence &lt; 82%.</p>
-                <div class="row-flex">
-                  <input id="gemini-key-input" class="input" style="flex:1;padding:7px 10px;font-size:0.8rem;" type="password" placeholder="AIza..." />
-                  <button type="button" class="btn btn-navy btn-sm" onclick="saveGeminiKey()">Save Key</button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="clearGeminiKey()">Clear</button>
+            <div id="ocr-preview-box" class="preview-box hidden">
+              <div class="preview-head">
+                <span id="ocr-file-meta">Ready for EasyOCR + TrOCR</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearOcrFile()">Remove</button>
+              </div>
+              <img id="ocr-preview-img" class="preview-img" src="" alt="Uploaded medicine preview" />
+            </div>
+
+            <!-- HANDWRITTEN RX ONLY CONTROLS -->
+            <div id="rx-only-controls" class="stack hidden">
+              <label class="toggle-box">
+                <div>
+                  <div style="font-size:0.82rem;font-weight:700;color:#0B2545;">Gentle Cursive Contrast &amp; Upscale</div>
+                  <div style="font-size:0.72rem;color:#475569;">Enhances faint doctor handwriting before EasyOCR/TrOCR</div>
                 </div>
+                <input id="ocr-enhance-toggle" type="checkbox" checked />
+              </label>
+
+              <details class="vision-details">
+                <summary>
+                  <span>Boost Cursive to 95%+ (Optional Gemini Key)</span>
+                  <span id="gemini-key-badge" class="badge badge-teal">Not Set</span>
+                </summary>
+                <div class="vision-details-body">
+                  <p style="margin-bottom:8px;">Optional: Save a Google Gemini API key locally to rescue messy cursive scripts when EasyOCR confidence &lt; 82%.</p>
+                  <div class="row-inline">
+                    <input id="gemini-key-input" class="input" style="flex:1;min-height:38px;padding:7px 10px;font-size:0.85rem;" type="password" placeholder="AIza..." />
+                    <button type="button" class="btn btn-navy btn-sm" onclick="saveGeminiKey()">Save</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="clearGeminiKey()">Clear</button>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div class="row-2">
+              <button type="button" class="btn btn-navy btn-full" onclick="openCamera()">Open Live Camera</button>
+              <button id="btn-scan-ocr" type="button" class="btn btn-primary btn-full" disabled onclick="runImageOcr()">Scan Image</button>
+            </div>
+
+            <div id="camera-box" class="camera-box hidden">
+              <video id="camera-video" class="camera-video" autoplay playsinline></video>
+              <div class="camera-controls">
+                <button type="button" class="btn btn-primary btn-sm" onclick="captureCamera()">Capture Frame</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="closeCamera()">Close Camera</button>
               </div>
-            </details>
-          </div>
-
-          <div class="row-2">
-            <button type="button" class="btn btn-navy btn-full" onclick="openCamera()">Open Live Camera</button>
-            <button id="btn-scan-ocr" type="button" class="btn btn-primary btn-full" disabled onclick="runImageOcr()">Scan Image</button>
-          </div>
-
-          <div id="camera-box" class="camera-box hidden">
-            <video id="camera-video" class="camera-video" autoplay playsinline></video>
-            <div class="camera-controls">
-              <button type="button" class="btn btn-primary btn-sm" onclick="captureCamera()">Capture Frame</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="closeCamera()">Close Camera</button>
             </div>
-          </div>
 
-          <hr class="divider" />
-          <div>
-            <label class="field-label" for="ocr-text-input">OR PASTE RAW TEXT</label>
-            <div class="row-flex">
-              <input id="ocr-text-input" class="input" style="flex:1;min-width:170px;" type="text" placeholder="e.g., Doxofylline 400mg BD, Himox 500mg TID" />
-              <button type="button" class="btn btn-navy" onclick="runTextParse()">Parse Text</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Column -->
-        <div class="result-panel">
-          <div class="panel-head">
-            <span class="panel-title">EXTRACTED TEXT &amp; RXNORM VERIFICATION</span>
-            <span id="ocr-status-badge" class="panel-badge">Awaiting scan</span>
-          </div>
-
-          <div id="ocr-loading" class="empty-state hidden">
-            <div class="spinner"></div>
-            <div id="ocr-loading-msg" style="font-weight:700;color:#0F2A4A;">Running FastAPI EasyOCR + TrOCR...</div>
-            <div style="font-size:0.76rem;margin-top:4px;">Normalizing RxNorm RxCUI, synonyms &amp; clinical monographs</div>
-          </div>
-
-          <div id="ocr-empty" class="empty-state">
-            Upload a tablet strip or handwritten prescription photo, open your live camera, paste raw text, or click a <strong>Quick Demo</strong> above.
-          </div>
-
-          <div id="ocr-results" class="hidden"></div>
-        </div>
-      </div>
-
-      <!-- FULL-WIDTH BOTTOM PANEL: DETAILED MEDICINE INFORMATION -->
-      <div id="ocr-detail-panel" class="detail-panel hidden">
-        <div class="detail-banner">
-          <h3 class="detail-title">Detailed Medicine Information</h3>
-          <span class="badge badge-teal">RxNorm + openFDA / DailyMed / SQLite KB</span>
-        </div>
-        <div id="ocr-detail-content"></div>
-      </div>
-    </section>
-
-    <!-- =================================================== -->
-    <!-- TAB 2: SYMPTOM & DIRECT DISEASE PREDICTOR + XAI     -->
-    <!-- =================================================== -->
-    <section id="panel-symptom" class="card hidden">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Symptom &amp; Direct Disease Predictor + Allergy-Filtered Recs</h2>
-          <p class="card-desc">Predict likely outpatient conditions from reported symptoms OR query a disease directly, inspect TreeSHAP explanations, and automatically filter recommended medicines against your recorded allergies.</p>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="stack">
-          <div class="row-2">
+            <hr class="divider" />
             <div>
-              <label class="field-label" for="direct-disease-select">Direct Disease Query (Optional)</label>
-              <select id="direct-disease-select" class="select">
-                <option value="">-- Predict from Symptoms Below --</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="sym-allergies">Recorded Allergies (Auto-Filter Recs)</label>
-              <input id="sym-allergies" class="input" type="text" placeholder="e.g., Penicillin, NSAID, Sulfa" />
-            </div>
-          </div>
-
-          <div class="row-flex">
-            <input id="sym-search" class="input" style="flex:1;" type="text" placeholder="Filter symptoms (e.g., fever, chest pain, cough)..." oninput="renderSymptomChips()" />
-            <button type="button" class="btn btn-outline btn-sm" onclick="clearSymptoms()">Clear</button>
-          </div>
-
-          <div style="font-size:0.79rem;font-weight:700;color:#0F2A4A;">
-            Selected Symptoms: <span id="sym-count" style="color:#0D7377;">0</span>
-          </div>
-          <div id="sym-selected-bar" class="selected-bar"></div>
-
-          <div id="sym-chip-grid" class="symptom-grid"></div>
-
-          <button type="button" class="btn btn-primary btn-full" onclick="runDiseasePredict()">Predict Condition, TreeSHAP &amp; Safe Meds</button>
-        </div>
-
-        <div class="result-panel">
-          <div class="panel-head">
-            <span class="panel-title">PREDICTION, TREESHAP XAI &amp; ALLERGY-FILTERED MEDS</span>
-            <span id="sym-source-badge" class="panel-badge">Ready</span>
-          </div>
-
-          <div id="sym-empty" class="empty-state">
-            Select symptoms (or choose a <strong>Direct Disease Query</strong>) and click <strong>Predict Condition, TreeSHAP &amp; Safe Meds</strong>.
-          </div>
-
-          <div id="sym-results" class="stack hidden"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================== -->
-    <!-- TAB 3: AGE-STRATIFIED PEDIATRIC BSA & RENAL DOSAGE  -->
-    <!-- =================================================== -->
-    <section id="panel-dosage" class="card hidden">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Age-Stratified Pediatric (Weight &amp; BSA) &amp; Geriatric Renal Dosage Safety</h2>
-          <p class="card-desc">Computes pediatric weight (mg/kg/day) and Mosteller Body Surface Area (BSA) bounds, geriatric Cockcroft-Gault CrCl with Giusti-Hayton renal scaling (Q_renal), T1–T4 severity alerts, explicit excess-dosage side effects, and TreeSHAP safety rationale.</p>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="stack">
-          <div>
-            <label class="field-label" for="dos-drug">Medicine Name (Brand or Generic)</label>
-            <input id="dos-drug" class="input" list="drug-datalist" placeholder="e.g., Doxofylline, Prochlorperazine, Amoxicillin, Metformin..." oninput="autoFillStrength()" />
-            <datalist id="drug-datalist"></datalist>
-          </div>
-
-          <div class="row-3">
-            <div>
-              <label class="field-label" for="dos-strength">Single Dose</label>
-              <input id="dos-strength" class="input" type="number" step="any" min="0.01" value="5" />
-            </div>
-            <div>
-              <label class="field-label" for="dos-unit">Unit</label>
-              <select id="dos-unit" class="select">
-                <option value="mg">mg</option>
-                <option value="mcg">mcg</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="dos-freq">Frequency</label>
-              <select id="dos-freq" class="select" onchange="toggleCustomFreq()">
-                <option value="1">1x / day (OD)</option>
-                <option value="2">2x / day (BD)</option>
-                <option value="3">3x / day (TID)</option>
-                <option value="4">4x / day (QID)</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="dos-custom-freq-wrap" class="hidden">
-            <label class="field-label" for="dos-custom-freq">Custom Doses Per Day</label>
-            <input id="dos-custom-freq" class="input" type="number" min="1" max="12" value="5" />
-          </div>
-
-          <div class="row-3">
-            <div>
-              <label class="field-label" for="dos-age">Patient Age (yrs)</label>
-              <input id="dos-age" class="input" type="number" step="any" min="0.1" max="120" value="45" />
-            </div>
-            <div>
-              <label class="field-label" for="dos-weight">Weight (kg)</label>
-              <input id="dos-weight" class="input" type="number" step="any" min="2" max="250" value="68" />
-            </div>
-            <div>
-              <label class="field-label" for="dos-height">Height (cm) &mdash; BSA</label>
-              <input id="dos-height" class="input" type="number" step="any" min="40" max="230" value="168" />
-            </div>
-          </div>
-
-          <div class="row-3">
-            <div>
-              <label class="field-label" for="dos-sex">Biological Sex</label>
-              <select id="dos-sex" class="select">
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="dos-scr">Serum Creatinine (mg/dL)</label>
-              <input id="dos-scr" class="input" type="number" step="0.1" min="0.2" max="20" placeholder="e.g., 1.8 (Geriatric)" />
-            </div>
-            <div>
-              <label class="field-label" for="dos-days">Duration (Days)</label>
-              <input id="dos-days" class="input" type="number" min="1" max="365" value="5" />
-            </div>
-          </div>
-
-          <button type="button" class="btn btn-primary btn-full" onclick="verifyDosage()">Verify Safe Dosage &amp; TreeSHAP Rationale</button>
-        </div>
-
-        <div class="result-panel">
-          <div class="panel-head">
-            <span class="panel-title">T1–T4 DOSAGE SAFETY &amp; TREESHAP RATIONALE</span>
-            <span class="panel-badge">Mosteller BSA + Cockcroft-Gault</span>
-          </div>
-          <div id="dos-empty" class="empty-state">
-            Enter medicine details and patient parameters on the left, then click <strong>Verify Safe Dosage &amp; TreeSHAP Rationale</strong>.
-          </div>
-          <div id="dos-results" class="stack hidden"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================== -->
-    <!-- TAB 4: DDI, DUPLICATE THERAPY & ALLERGY VALIDATOR   -->
-    <!-- =================================================== -->
-    <section id="panel-ddi" class="card hidden">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">DDI Graph, Duration &amp; Allergy Cross-Reactivity Validator</h2>
-          <p class="card-desc">Screens pairwise DDIs, duplicate therapeutic classes, prolonged high-risk duration (e.g., corticosteroids &gt; 10 days), and beta-lactam/NSAID/sulfa allergy cross-reactivity with TreeSHAP risk attribution.</p>
-        </div>
-        <div class="demo-bar">
-          <span class="demo-label">Presets:</span>
-          <button type="button" class="chip-btn danger" onclick="loadDdiPreset('warfarin')">Warfarin + Aspirin</button>
-          <button type="button" class="chip-btn danger" onclick="loadDdiPreset('metformin')">Metformin + Ibuprofen</button>
-          <button type="button" class="chip-btn" onclick="loadDdiPreset('penicillin')">Amoxicillin + Penicillin Allergy</button>
-          <button type="button" class="chip-btn" onclick="loadDdiPreset('steroid')">Prednisolone (90 Days)</button>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="stack">
-          <div>
-            <label class="field-label" for="ddi-drugs">Active Medicines (comma-separated)</label>
-            <input id="ddi-drugs" class="input" type="text" placeholder="e.g., Warfarin, Aspirin, Ibuprofen" />
-          </div>
-          <div class="row-2">
-            <div>
-              <label class="field-label" for="ddi-allergies">Known Allergies (comma-separated)</label>
-              <input id="ddi-allergies" class="input" type="text" placeholder="e.g., Penicillin, NSAID, Sulfa" />
-            </div>
-            <div>
-              <label class="field-label" for="ddi-days">Regimen Duration (Days)</label>
-              <input id="ddi-days" class="input" type="number" min="1" max="365" value="7" />
-            </div>
-          </div>
-          <button type="button" class="btn btn-primary btn-full" onclick="runDdiCheck()">Validate Interactions, Duration &amp; Allergies</button>
-        </div>
-
-        <div class="result-panel">
-          <div class="panel-head">
-            <span class="panel-title">INTERACTION, TREESHAP &amp; SAFETY REPORT</span>
-            <span id="ddi-badge" class="panel-badge">Ready</span>
-          </div>
-          <div id="ddi-empty" class="empty-state">
-            Enter active medicines and optional allergies, or click a <strong>Preset</strong> above.
-          </div>
-          <div id="ddi-results" class="stack hidden"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================== -->
-    <!-- TAB 5: MY PILLBOX & OFFLINE ADHERENCE TRACKER       -->
-    <!-- =================================================== -->
-    <section id="panel-pillbox" class="card hidden">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">My Pillbox &amp; Regimen Adherence Tracker</h2>
-          <p class="card-desc">Local offline medication regimen cache (saved in browser <code>localStorage</code>). Track daily adherence and screen your entire active regimen for DDIs in one tap.</p>
-        </div>
-        <div class="demo-bar">
-          <button type="button" class="btn btn-primary btn-sm" onclick="checkPillboxDdi()">Screen All Pillbox Meds for DDI &rarr;</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="resetPillboxToday()">Reset Daily Taken</button>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="stack">
-          <div class="med-card">
-            <div class="metric-label" style="margin-bottom:10px;">Add Medicine to My Pillbox</div>
-            <div class="stack">
-              <input id="pb-name" class="input" list="drug-datalist" placeholder="Medicine name (e.g., Amlodipine, Metformin)" />
-              <div class="row-2">
-                <input id="pb-dose" class="input" placeholder="Dose & Schedule (e.g., 5 mg OD)" />
-                <input id="pb-time" class="input" type="time" value="08:00" />
+              <label class="field-label" for="ocr-text-input">OR PASTE RAW PRESCRIPTION / STRIP TEXT</label>
+              <div class="row-inline">
+                <input id="ocr-text-input" class="input" style="flex:1;" type="text" placeholder="e.g., Doxofylline 400mg BD, Himox 500mg TID" />
+                <button type="button" class="btn btn-navy" style="flex-shrink:0;" onclick="runTextParse()">Parse</button>
               </div>
-              <button type="button" class="btn btn-navy btn-full" onclick="addPillboxFromForm()">+ Add to My Pillbox</button>
             </div>
           </div>
-        </div>
 
-        <div class="result-panel">
-          <div class="panel-head">
-            <span class="panel-title">SAVED MEDICATION SCHEDULE</span>
-            <span id="pb-count-badge" class="panel-badge">0 active</span>
+          <div class="result-panel">
+            <div class="panel-head">
+              <span class="panel-title">EXTRACTED TEXT &amp; RXNORM VERIFICATION</span>
+              <span id="ocr-status-badge" class="panel-badge">Awaiting scan</span>
+            </div>
+
+            <div id="ocr-loading" class="empty-state hidden">
+              <div class="spinner"></div>
+              <div id="ocr-loading-msg" style="font-weight:700;color:#0B2545;">Running FastAPI EasyOCR + TrOCR...</div>
+              <div style="font-size:0.75rem;margin-top:4px;">Normalizing RxNorm RxCUI, synonyms &amp; clinical monographs</div>
+            </div>
+
+            <div id="ocr-empty" class="empty-state">
+              Upload a tablet strip or handwritten prescription photo, open your live camera, paste raw text, or tap a <strong>Quick Demo</strong> above.
+            </div>
+
+            <div id="ocr-results" class="hidden"></div>
           </div>
-          <div id="pb-list" class="stack"></div>
         </div>
-      </div>
-    </section>
 
+        <!-- FULL-WIDTH DETAILED MEDICINE INFORMATION PANEL -->
+        <div id="ocr-detail-panel" class="detail-panel hidden">
+          <div class="detail-banner">
+            <h3 class="detail-title">Detailed Medicine Information</h3>
+            <span class="badge badge-teal">RxNorm + openFDA / DailyMed / SQLite KB</span>
+          </div>
+          <div id="ocr-detail-content"></div>
+        </div>
+      </section>
+
+      <!-- =================================================== -->
+      <!-- TAB 2: SYMPTOM & DIRECT DISEASE PREDICTOR + XAI     -->
+      <!-- =================================================== -->
+      <section id="panel-symptom" class="card hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Symptom &amp; Direct Disease Predictor + Allergy-Filtered Recs</h2>
+            <p class="card-desc">Predict likely outpatient conditions from reported symptoms OR query a disease directly, inspect Top-6 TreeSHAP explanations, and automatically filter recommended medicines against recorded allergies.</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="stack">
+            <div class="row-2">
+              <div>
+                <label class="field-label" for="direct-disease-select">Direct Disease Query (Optional)</label>
+                <select id="direct-disease-select" class="select">
+                  <option value="">-- Predict from Symptoms Below --</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="sym-allergies">Recorded Allergies (Auto-Filter Recs)</label>
+                <input id="sym-allergies" class="input" type="text" placeholder="e.g., Penicillin, NSAID, Sulfa" />
+              </div>
+            </div>
+
+            <div class="row-inline">
+              <input id="sym-search" class="input" style="flex:1;" type="text" placeholder="Filter symptoms (e.g., fever, chest pain)..." oninput="renderSymptomChips()" />
+              <button type="button" class="btn btn-outline" style="flex-shrink:0;" onclick="clearSymptoms()">Clear</button>
+            </div>
+
+            <div style="font-size:0.8rem;font-weight:700;color:#0B2545;">
+              Selected Symptoms: <span id="sym-count" style="color:#0D7377;">0</span>
+            </div>
+            <div id="sym-selected-bar" class="selected-bar"></div>
+
+            <div id="sym-chip-grid" class="symptom-grid"></div>
+
+            <button type="button" class="btn btn-primary btn-full" onclick="runDiseasePredict()">Predict Condition, TreeSHAP &amp; Safe Meds</button>
+          </div>
+
+          <div class="result-panel">
+            <div class="panel-head">
+              <span class="panel-title">PREDICTION, TREESHAP XAI &amp; SAFE MEDS</span>
+              <span id="sym-source-badge" class="panel-badge">Ready</span>
+            </div>
+
+            <div id="sym-empty" class="empty-state">
+              Select symptoms (or choose a <strong>Direct Disease Query</strong>) and tap <strong>Predict Condition, TreeSHAP &amp; Safe Meds</strong>.
+            </div>
+
+            <div id="sym-results" class="stack hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================== -->
+      <!-- TAB 3: AGE-STRATIFIED PEDIATRIC BSA & RENAL DOSAGE  -->
+      <!-- =================================================== -->
+      <section id="panel-dosage" class="card hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Age-Stratified Pediatric (Weight &amp; BSA) &amp; Geriatric Renal Dosage Safety</h2>
+            <p class="card-desc">Computes pediatric weight (mg/kg/day) &amp; Mosteller BSA bounds, geriatric Cockcroft-Gault CrCl &amp; Giusti-Hayton renal scaling (Q_renal), T1–T4 alerts, organ toxicology, and TreeSHAP rationale.</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="stack">
+            <div>
+              <label class="field-label" for="dos-drug">Medicine Name (Brand or Generic)</label>
+              <input id="dos-drug" class="input" list="drug-datalist" placeholder="e.g., Doxofylline, Prochlorperazine, Amoxicillin..." oninput="autoFillStrength()" />
+              <datalist id="drug-datalist"></datalist>
+            </div>
+
+            <div class="row-3">
+              <div>
+                <label class="field-label" for="dos-strength">Single Dose</label>
+                <input id="dos-strength" class="input" type="number" step="any" min="0.01" value="5" />
+              </div>
+              <div>
+                <label class="field-label" for="dos-unit">Unit</label>
+                <select id="dos-unit" class="select">
+                  <option value="mg">mg</option>
+                  <option value="mcg">mcg</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="dos-freq">Frequency</label>
+                <select id="dos-freq" class="select" onchange="toggleCustomFreq()">
+                  <option value="1">1x / day (OD)</option>
+                  <option value="2">2x / day (BD)</option>
+                  <option value="3">3x / day (TID)</option>
+                  <option value="4">4x / day (QID)</option>
+                  <option value="custom">Custom...</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="dos-custom-freq-wrap" class="hidden">
+              <label class="field-label" for="dos-custom-freq">Custom Doses Per Day</label>
+              <input id="dos-custom-freq" class="input" type="number" min="1" max="12" value="5" />
+            </div>
+
+            <div class="row-3">
+              <div>
+                <label class="field-label" for="dos-age">Patient Age (yrs)</label>
+                <input id="dos-age" class="input" type="number" step="any" min="0.1" max="120" value="45" />
+              </div>
+              <div>
+                <label class="field-label" for="dos-weight">Weight (kg)</label>
+                <input id="dos-weight" class="input" type="number" step="any" min="2" max="250" value="68" />
+              </div>
+              <div>
+                <label class="field-label" for="dos-height">Height (cm) &mdash; BSA</label>
+                <input id="dos-height" class="input" type="number" step="any" min="40" max="230" value="168" />
+              </div>
+            </div>
+
+            <div class="row-3">
+              <div>
+                <label class="field-label" for="dos-sex">Biological Sex</label>
+                <select id="dos-sex" class="select">
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="dos-scr">Serum Creatinine (mg/dL)</label>
+                <input id="dos-scr" class="input" type="number" step="0.1" min="0.2" max="20" placeholder="e.g., 1.8" />
+              </div>
+              <div>
+                <label class="field-label" for="dos-days">Duration (Days)</label>
+                <input id="dos-days" class="input" type="number" min="1" max="365" value="5" />
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-full" onclick="verifyDosage()">Verify Safe Dosage &amp; TreeSHAP Rationale</button>
+          </div>
+
+          <div class="result-panel">
+            <div class="panel-head">
+              <span class="panel-title">T1–T4 DOSAGE SAFETY &amp; TREESHAP</span>
+              <span class="panel-badge">Mosteller BSA + Cockcroft-Gault</span>
+            </div>
+            <div id="dos-empty" class="empty-state">
+              Enter medicine details and patient parameters, then tap <strong>Verify Safe Dosage &amp; TreeSHAP Rationale</strong>.
+            </div>
+            <div id="dos-results" class="stack hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================== -->
+      <!-- TAB 4: DDI, DUPLICATE THERAPY & ALLERGY VALIDATOR   -->
+      <!-- =================================================== -->
+      <section id="panel-ddi" class="card hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">DDI Graph, Duration &amp; Allergy Cross-Reactivity Validator</h2>
+            <p class="card-desc">Screens pairwise DDIs, duplicate therapeutic classes, prolonged corticosteroid duration (&gt; 10 days), and beta-lactam/NSAID/sulfa allergy cross-reactivity with TreeSHAP risk attribution.</p>
+          </div>
+          <div class="demo-bar">
+            <span class="demo-label">Presets:</span>
+            <button type="button" class="chip-btn danger" onclick="loadDdiPreset('warfarin')">Warfarin + Aspirin</button>
+            <button type="button" class="chip-btn danger" onclick="loadDdiPreset('metformin')">Metformin + Ibuprofen</button>
+            <button type="button" class="chip-btn" onclick="loadDdiPreset('penicillin')">Amoxicillin + Penicillin Allergy</button>
+            <button type="button" class="chip-btn" onclick="loadDdiPreset('steroid')">Prednisolone (90 Days)</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="stack">
+            <div>
+              <label class="field-label" for="ddi-drugs">Active Medicines (comma-separated)</label>
+              <input id="ddi-drugs" class="input" type="text" placeholder="e.g., Warfarin, Aspirin, Ibuprofen" />
+            </div>
+            <div class="row-2">
+              <div>
+                <label class="field-label" for="ddi-allergies">Known Allergies (comma-separated)</label>
+                <input id="ddi-allergies" class="input" type="text" placeholder="e.g., Penicillin, NSAID, Sulfa" />
+              </div>
+              <div>
+                <label class="field-label" for="ddi-days">Regimen Duration (Days)</label>
+                <input id="ddi-days" class="input" type="number" min="1" max="365" value="7" />
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-full" onclick="runDdiCheck()">Validate Interactions, Duration &amp; Allergies</button>
+          </div>
+
+          <div class="result-panel">
+            <div class="panel-head">
+              <span class="panel-title">INTERACTION, TREESHAP &amp; SAFETY REPORT</span>
+              <span id="ddi-badge" class="panel-badge">Ready</span>
+            </div>
+            <div id="ddi-empty" class="empty-state">
+              Enter active medicines and optional allergies, or tap a <strong>Preset</strong> above.
+            </div>
+            <div id="ddi-results" class="stack hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================== -->
+      <!-- TAB 5: MY PILLBOX & OFFLINE ADHERENCE TRACKER       -->
+      <!-- =================================================== -->
+      <section id="panel-pillbox" class="card hidden">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">My Pillbox &amp; Regimen Adherence Tracker</h2>
+            <p class="card-desc">Offline medication schedule cached in browser <code>localStorage</code>. Track daily adherence progress and screen your entire active regimen in the DDI Validator with one tap.</p>
+          </div>
+          <div class="demo-bar">
+            <button type="button" class="btn btn-primary btn-sm" onclick="checkPillboxDdi()">Screen Full Pillbox in DDI &rarr;</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="resetPillboxToday()">Reset Daily Taken</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="stack">
+            <div class="med-card" style="margin-bottom:0;">
+              <div class="metric-label" style="margin-bottom:10px;">Add Medicine to My Pillbox</div>
+              <div class="stack">
+                <input id="pb-name" class="input" list="drug-datalist" placeholder="Medicine name (e.g., Amlodipine, Metformin)" />
+                <div class="row-2">
+                  <input id="pb-dose" class="input" placeholder="Dose & Schedule (e.g., 5 mg OD)" />
+                  <input id="pb-time" class="input" type="time" value="08:00" />
+                </div>
+                <button type="button" class="btn btn-navy btn-full" onclick="addPillboxFromForm()">+ Add to My Pillbox</button>
+              </div>
+            </div>
+
+            <div class="med-card" style="margin-bottom:0;">
+              <div class="row-flex" style="justify-content:space-between;">
+                <span class="metric-label">Today's Adherence Progress</span>
+                <strong id="pb-adherence-pct" style="font-size:0.85rem;color:#0D7377;">0% (0/0)</strong>
+              </div>
+              <div class="prog-track" style="height:11px;margin-top:8px;">
+                <div id="pb-adherence-bar" class="prog-fill" style="width:0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="result-panel">
+            <div class="panel-head">
+              <span class="panel-title">SAVED MEDICATION SCHEDULE</span>
+              <span id="pb-count-badge" class="panel-badge">0 active</span>
+            </div>
+            <div id="pb-list" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOOTER INSIDE SCROLL AREA -->
+      <footer class="app-footer">
+        <strong>Assistive clinical decision-support prototype &mdash; does not replace licensed medical advice.</strong>
+        <span>Mohan Babu University, Dept. of CSE (AI &amp; ML)</span>
+      </footer>
+    </div>
   </main>
 
   <!-- MOBILE FLUTTER MATERIAL 3 BOTTOM NAVIGATION BAR -->
@@ -1122,11 +1240,11 @@
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <strong style="font-size:0.96rem;">Flutter Material 3 Mobile Client (<code>lib/main.dart</code>)</strong>
-          <div style="font-size:0.74rem;color:#CBD5E1;">Connects Android/iOS Flutter app with Google ML Kit + FastAPI backend</div>
+          <strong style="font-size:0.95rem;">Flutter Material 3 Mobile Client (<code>lib/main.dart</code>)</strong>
+          <div style="font-size:0.73rem;color:#CBD5E1;">Android/iOS Flutter shell with Google ML Kit + FastAPI backend</div>
         </div>
         <div class="row-flex">
-          <button type="button" class="btn btn-primary btn-sm" onclick="copyFlutterCode()">Copy Flutter Code</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="copyFlutterCode()">Copy Code</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="closeFlutterModal()">Close</button>
         </div>
       </div>
@@ -1134,17 +1252,9 @@
     </div>
   </div>
 
-  <!-- FOOTER -->
-  <footer class="app-footer">
-    <div class="footer-inner">
-      <strong>Assistive clinical decision-support prototype &mdash; does not replace licensed medical advice.</strong>
-      <span>Mohan Babu University, Dept. of CSE (AI &amp; ML)</span>
-    </div>
-  </footer>
-
   <script>
     // =========================================================================
-    // 1. VERIFIED 42-DRUG CLINICAL MONOGRAPH DATABASE (WITH RXNORM RxCUI)
+    // 1. VERIFIED 43-DRUG CLINICAL MONOGRAPH DATABASE (WITH RXNORM RxCUI)
     // =========================================================================
     const MONOGRAPHS = [
       {
@@ -1658,6 +1768,21 @@
         admin_tip: "Take in the morning with food; never use steroid eye drops > 10 days without IOP check."
       },
       {
+        generic: "Dexamethasone", rxcui: "3264",
+        brands: ["Dexona", "Decdan", "Decadron"],
+        composition: "Dexamethasone IP 0.5 mg / 4 mg",
+        drug_class: "Potent Corticosteroid",
+        default_tab_mg: 4, adult_max_mg: 16, ped_mg_per_kg: 0.3, renal_fe: 0.10,
+        uses: "Potent anti-inflammatory steroid for severe allergic reactions, cerebral edema, croup, and acute inflammatory flares.",
+        common_side_effects: ["Insomnia", "Hyperglycemia", "Increased appetite", "Stomach upset"],
+        serious_side_effects: "Adrenal suppression, severe immunosuppression, GI bleeding, and cataracts/glaucoma with prolonged (>10 days) unmonitored use.",
+        pregnancy_cat: "C",
+        alcohol_warning: "Avoid alcohol — increases peptic ulcer risk.",
+        rx_status: "Rx",
+        contraindications: "Systemic fungal infections, uncontrolled active infections.",
+        admin_tip: "Take with food in the morning; taper gradually if used > 7 days."
+      },
+      {
         generic: "Levothyroxine", rxcui: "10582",
         brands: ["Thyronorm", "Eltroxin", "Thyrox", "Synthroid", "Levothroid"],
         composition: "Levothyroxine Sodium IP 50 mcg (0.05 mg)",
@@ -1780,26 +1905,16 @@
     ];
 
     const SYNONYMS = {
-      "acetaminophen": "Paracetamol",
-      "paracetamol": "Paracetamol",
-      "amoxycillin": "Amoxicillin",
-      "amoxicillin": "Amoxicillin",
-      "salbutamol": "Salbutamol",
-      "albuterol": "Salbutamol",
-      "frusemide": "Furosemide",
-      "furosemide": "Furosemide",
-      "adrenaline": "Epinephrine",
-      "epinephrine": "Epinephrine",
-      "lignocaine": "Lidocaine",
-      "lidocaine": "Lidocaine",
-      "himox": "Amoxicillin",
-      "stevol-md": "Prochlorperazine",
-      "stevol": "Prochlorperazine",
-      "stemetil": "Prochlorperazine",
-      "doxolin": "Doxofylline",
-      "doxiflo": "Doxofylline",
-      "dolo": "Paracetamol",
-      "amlong": "Amlodipine"
+      "acetaminophen": "Paracetamol", "paracetamol": "Paracetamol",
+      "amoxycillin": "Amoxicillin", "amoxicillin": "Amoxicillin",
+      "salbutamol": "Salbutamol", "albuterol": "Salbutamol",
+      "frusemide": "Furosemide", "furosemide": "Furosemide",
+      "adrenaline": "Epinephrine", "epinephrine": "Epinephrine",
+      "lignocaine": "Lidocaine", "lidocaine": "Lidocaine",
+      "himox": "Amoxicillin", "stevol-md": "Prochlorperazine",
+      "stevol": "Prochlorperazine", "stemetil": "Prochlorperazine",
+      "doxolin": "Doxofylline", "doxiflo": "Doxofylline",
+      "dolo": "Paracetamol", "amlong": "Amlodipine", "dexona": "Dexamethasone"
     };
 
     const GARBAGE_TOKENS = new Set([
@@ -1860,7 +1975,6 @@
 
     const FLUTTER_SOURCE_CODE = `// lib/main.dart — PharmaLens AI Flutter Material 3 Mobile Client
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -1880,7 +1994,7 @@ class PharmaLensApp extends StatelessWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF0D7377),
-          primary: const Color(0xFF0F2A4A),
+          primary: const Color(0xFF0B2545),
           secondary: const Color(0xFF0D7377),
         ),
       ),
@@ -1905,13 +2019,11 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
     final XFile? photo = await picker.pickImage(source: ImageSource.camera);
     if (photo == null) return;
 
-    // 1. On-device Google ML Kit OCR preview
     final inputImage = InputImage.fromFilePath(photo.path);
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     final recognized = await recognizer.processImage(inputImage);
     await recognizer.close();
 
-    // 2. Send to FastAPI EasyOCR + TrOCR + RxNorm SQLite backend
     final req = http.MultipartRequest('POST', Uri.parse('\$baseUrl/api/v1/ocr/image'));
     req.files.add(await http.MultipartFile.fromPath('file', photo.path));
     final streamed = await req.send();
@@ -1925,7 +2037,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    // PopScope intercepts Android back button to return to OCR Home (index 0) instead of closing app
+    // Silent hardware back-button guard returning to OCR Scan Home (index 0)
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -1935,15 +2047,9 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       },
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: const Color(0xFF0F2A4A),
+          backgroundColor: const Color(0xFF0B2545),
           foregroundColor: Colors.white,
-          leading: _selectedIndex != 0
-              ? IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () => setState(() => _selectedIndex = 0),
-                )
-              : null,
-          title: const Text('PharmaLens AI — Clinical XAI'),
+          title: const Text('PharmaLens AI'),
         ),
         body: Padding(
           padding: const EdgeInsets.all(16),
@@ -1969,7 +2075,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
           selectedIndex: _selectedIndex,
           onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.document_scanner), label: 'OCR Home'),
+            NavigationDestination(icon: Icon(Icons.document_scanner), label: 'OCR Scan'),
             NavigationDestination(icon: Icon(Icons.monitor_heart), label: 'Disease XAI'),
             NavigationDestination(icon: Icon(Icons.verified_user), label: 'Dose Safety'),
             NavigationDestination(icon: Icon(Icons.warning_amber), label: 'DDI & Allergy'),
@@ -1982,7 +2088,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
 }`;
 
     // =========================================================================
-    // 2. STATE, HISTORY API BACK-BUTTON GUARD & HELPERS
+    // 2. STATE, SILENT HARDWARE BACK-BUTTON GUARD & UTILITIES
     // =========================================================================
     let backendOnline = false;
     let currentTab = "ocr";
@@ -2013,14 +2119,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       div.className = "toast-item toast-" + (type || "info");
       div.textContent = msg;
       container.appendChild(div);
-      toastTimer = setTimeout(function () { container.innerHTML = ""; }, 3400);
-    }
-
-    function updateAppBarBackVisibility() {
-      const backBtn = document.getElementById("appbar-back-btn");
-      const hasOcrResults = !document.getElementById("ocr-results").classList.contains("hidden");
-      const shouldShow = currentTab !== "ocr" || hasOcrResults;
-      backBtn.classList.toggle("hidden", !shouldShow);
+      toastTimer = setTimeout(function () { container.innerHTML = ""; }, 3200);
     }
 
     function applyTabDom(tab) {
@@ -2030,7 +2129,8 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         document.getElementById("tab-btn-" + t).classList.toggle("active", t === tab);
         document.getElementById("m3-btn-" + t).classList.toggle("active", t === tab);
       });
-      updateAppBarBackVisibility();
+      const scroller = document.getElementById("main-scroll");
+      if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function switchTab(tab, skipPush) {
@@ -2038,27 +2138,22 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       if (!skipPush) {
         try {
           history.pushState({ view: "tab", tab: tab }, "", "#" + tab);
-        } catch (e) { /* ignore sandboxed history errors */ }
+        } catch (e) {}
       }
-      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    // Back-button handler: always returns cleanly to OCR Home without closing the app
-    function goBackToOcrHome(fromPopState) {
+    function handleHardwareBack() {
       const modal = document.getElementById("flutter-modal");
       if (!modal.classList.contains("hidden")) {
         modal.classList.add("hidden");
-        if (fromPopState) {
-          try { history.pushState({ view: "guard", tab: currentTab }, "", "#" + currentTab); } catch (e) {}
-        }
+        try { history.pushState({ view: "guard", tab: currentTab }, "", "#" + currentTab); } catch (e) {}
         return;
       }
 
       if (currentTab !== "ocr") {
         applyTabDom("ocr");
-        showToast("Returned to OCR Home", "info");
+        showToast("Returned to OCR Scan", "info");
       } else {
-        // Already on OCR tab: reset active scan result view back to clean OCR Home
         const hasResults = !document.getElementById("ocr-results").classList.contains("hidden");
         if (hasResults || currentFile) {
           clearOcrFile();
@@ -2066,26 +2161,21 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
           document.getElementById("ocr-detail-panel").classList.add("hidden");
           document.getElementById("ocr-empty").classList.remove("hidden");
           document.getElementById("ocr-status-badge").textContent = "Awaiting scan";
-          updateAppBarBackVisibility();
-          showToast("Returned to OCR Home", "info");
-        } else {
-          showToast("You are on OCR Home", "info");
+          showToast("Returned to OCR Scan", "info");
         }
       }
 
       try {
         history.pushState({ view: "guard", tab: "ocr" }, "", "#ocr");
-      } catch (e) { /* ignore sandboxed history errors */ }
+      } catch (e) {}
     }
 
     function initHistoryGuard() {
       try {
         history.replaceState({ view: "root", tab: "ocr" }, "", "#ocr");
         history.pushState({ view: "guard", tab: "ocr" }, "", "#ocr");
-        window.addEventListener("popstate", function () {
-          goBackToOcrHome(true);
-        });
-      } catch (e) { /* ignore sandboxed history errors */ }
+        window.addEventListener("popstate", handleHardwareBack);
+      } catch (e) {}
     }
 
     function openFlutterModal() {
@@ -2105,7 +2195,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
-      showToast("Flutter lib/main.dart code copied to clipboard!", "success");
+      showToast("Flutter lib/main.dart copied!", "success");
     }
 
     function setOcrMode(mode) {
@@ -2115,8 +2205,8 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       document.getElementById("mode-btn-rx").classList.toggle("active", isRx);
       document.getElementById("rx-only-controls").classList.toggle("hidden", !isRx);
       document.getElementById("dropzone-title").textContent = isRx
-        ? "Click to upload or drag & drop handwritten doctor prescription"
-        : "Click to upload or drag & drop tablet strip / blister photo";
+        ? "Upload or drag & drop handwritten doctor prescription"
+        : "Upload or drag & drop tablet strip photo";
       document.getElementById("btn-scan-ocr").textContent = isRx ? "Scan Handwritten Rx" : "Scan Image";
     }
 
@@ -2138,8 +2228,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       const s2 = b.toLowerCase().trim();
       if (!s1 || !s2) return 0;
       if (s1 === s2) return 100;
-      const maxLen = Math.max(s1.length, s2.length);
-      return Math.round((1 - levenshtein(s1, s2) / maxLen) * 100);
+      return Math.round((1 - levenshtein(s1, s2) / Math.max(s1.length, s2.length)) * 100);
     }
 
     function resolveMonograph(rawInput) {
@@ -2174,8 +2263,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
     }
 
     function extractStrengthFromText(text) {
-      const t = String(text || "");
-      const m = t.match(/\b(\d+(?:\.\d+)?)\s*(mcg|mg|gm|g)\b/i);
+      const m = String(text || "").match(/\b(\d+(?:\.\d+)?)\s*(mcg|mg|gm|g)\b/i);
       if (!m) return { strength: 0, unit: "mg" };
       let val = parseFloat(m[1]);
       let unit = m[2].toLowerCase();
@@ -2207,7 +2295,6 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       return "";
     }
 
-    // Shared TreeSHAP Horizontal Bar Chart Renderer (used in Tab 2, Tab 3, Tab 4)
     function buildTreeShapChartHtml(title, attributions) {
       if (!attributions || attributions.length === 0) return "";
       const maxAbs = Math.max.apply(null, attributions.map(function (x) { return Math.abs(Number(x.value || x.shap_value || 0)); }).concat([0.1]));
@@ -2232,21 +2319,23 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
     }
 
     // =========================================================================
-    // 3. BACKEND DETECTION & INITIALIZATION
+    // 3. BACKEND AUTO-DETECTION & INITIALIZATION
     // =========================================================================
     async function checkBackend() {
       const pill = document.getElementById("backend-pill");
-      const text = document.getElementById("backend-pill-text");
+      const txtPc = document.getElementById("backend-text-pc");
+      const txtMob = document.getElementById("backend-text-mob");
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(function () { ctrl.abort(); }, 2500);
+        const timer = setTimeout(function () { ctrl.abort(); }, 3000);
         const res = await fetch("/api/v1/symptoms", { signal: ctrl.signal });
         clearTimeout(timer);
         if (res.ok) {
           const data = await res.json();
           backendOnline = true;
           pill.className = "status-pill online";
-          text.textContent = "FastAPI Connected";
+          txtPc.textContent = "FastAPI Connected";
+          txtMob.textContent = "FastAPI";
           if (Array.isArray(data.symptoms) && data.symptoms.length > 0) {
             allSymptoms = data.symptoms;
             renderSymptomChips();
@@ -2256,7 +2345,8 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       } catch (e) {}
       backendOnline = false;
       pill.className = "status-pill offline";
-      text.textContent = "Preview Mode (Offline)";
+      txtPc.textContent = "Preview Mode";
+      txtMob.textContent = "Preview";
     }
 
     function populateDatalistAndDiseases() {
@@ -2321,7 +2411,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       reader.onload = function (ev) {
         currentDataUrl = ev.target.result;
         document.getElementById("ocr-preview-img").src = currentDataUrl;
-        document.getElementById("ocr-file-meta").textContent = file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB) — Ready";
+        document.getElementById("ocr-file-meta").textContent = file.name + " (" + Math.max(1, Math.round(file.size / 1024)) + " KB)";
         document.getElementById("ocr-preview-box").classList.remove("hidden");
         document.getElementById("btn-scan-ocr").disabled = false;
         showToast("Image loaded — ready to scan.", "info");
@@ -2348,7 +2438,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         document.getElementById("camera-video").srcObject = cameraStream;
         document.getElementById("camera-box").classList.remove("hidden");
       } catch (err) {
-        showToast("Camera unavailable (" + err.message + "). Use file upload instead.", "warn");
+        showToast("Camera unavailable (" + err.message + "). Use file upload.", "warn");
       }
     }
 
@@ -2531,7 +2621,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       const geminiKey = isRx ? (localStorage.getItem("pharmalens_gemini_key") || "") : "";
 
       if (!backendOnline && !geminiKey) {
-        showToast("Preview Mode: Start FastAPI for EasyOCR, or click a Quick Demo above.", "warn");
+        showToast("Preview Mode: Start FastAPI for EasyOCR, or tap a Quick Demo.", "warn");
         return;
       }
 
@@ -2543,13 +2633,13 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
 
       try {
         let bestData = null, bestMeds = [], bestRaw = "";
-        let sourceLabel = "Tablet Strip Mode (Original EasyOCR)";
+        let sourceLabel = "Tablet Strip (Original EasyOCR)";
 
         if (backendOnline) {
           const enhance = isRx && document.getElementById("ocr-enhance-toggle").checked;
           document.getElementById("ocr-loading-msg").textContent = enhance
-            ? "Running Handwritten Rx EasyOCR + TrOCR (Enhanced)..."
-            : "Running FastAPI EasyOCR on Untouched Original Photo...";
+            ? "Running Handwritten Rx EasyOCR + TrOCR..."
+            : "Running FastAPI EasyOCR on Original Photo...";
           const fileToSend = (enhance && currentDataUrl) ? await enhanceImageForOcr(currentDataUrl, currentFile) : currentFile;
           bestData = await callFastApiOcr(fileToSend);
           bestRaw = extractRawTextFromResponse(bestData);
@@ -2560,7 +2650,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         const topConf = bestMeds.length > 0 ? bestMeds[0].confidence : 0;
         if (isRx && geminiKey && currentDataUrl && (!backendOnline || topConf < 82 || !bestMeds[0].mono)) {
           try {
-            document.getElementById("ocr-loading-msg").textContent = "Boosting cursive handwriting with Gemini Vision...";
+            document.getElementById("ocr-loading-msg").textContent = "Boosting cursive with Gemini Vision...";
             const gRes = await callGeminiVisionFallback(currentDataUrl, geminiKey);
             if (gRes && Array.isArray(gRes.medicines) && gRes.medicines.length > 0) {
               bestRaw = gRes.raw_text || bestRaw;
@@ -2579,7 +2669,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
               sourceLabel = "Gemini Vision Cursive Boost (95%+)";
             }
           } catch (gErr) {
-            showToast("Gemini Vision boost skipped (" + gErr.message + ").", "warn");
+            showToast("Gemini Vision skipped (" + gErr.message + ").", "warn");
           }
         }
 
@@ -2589,7 +2679,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         document.getElementById("ocr-loading").classList.add("hidden");
         document.getElementById("ocr-empty").classList.remove("hidden");
         document.getElementById("ocr-status-badge").textContent = "Scan error";
-        showToast("OCR failed (" + err.message + "). Try a Quick Demo or check FastAPI.", "error");
+        showToast("OCR failed (" + err.message + "). Try a Quick Demo.", "error");
       }
     }
 
@@ -2673,7 +2763,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         const maxTabs = (m.mono && tabBasis > 0) ? Math.floor(m.mono.adult_max_mg / tabBasis) : null;
 
         let html = '<div class="row-flex" style="justify-content:space-between;">'
-          + '<div><strong style="font-size:1rem;color:#0F2A4A;">' + escHtml(m.name) + '</strong> '
+          + '<div><strong style="font-size:1rem;color:#0B2545;">' + escHtml(m.name) + '</strong> '
           + (m.mono ? '<span class="badge badge-blue">RxCUI: ' + escHtml(m.mono.rxcui) + '</span> ' : '')
           + (m.mono ? '<span class="badge badge-teal">' + escHtml(m.mono.drug_class) + '</span>' : '<span class="badge badge-amber">Unverified Monograph</span>')
           + '</div>'
@@ -2683,9 +2773,9 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         if (showConfirm) {
           html += '<div class="alert-box alert-amber" style="margin-top:10px;padding:10px 12px;">'
             + '<strong>Manual Confirmation Required (&lt;82%):</strong> Verify or type the medicine name below.'
-            + '<div class="row-flex" style="margin-top:8px;">'
-            + '<input id="ocr-edit-' + idx + '" class="input" list="drug-datalist" style="flex:1;padding:6px 10px;font-size:0.82rem;" value="' + escHtml(m.name) + '" />'
-            + '<button type="button" class="btn btn-navy btn-sm" onclick="confirmManualMedicine(' + idx + ')">Confirm Name</button>'
+            + '<div class="row-inline" style="margin-top:8px;">'
+            + '<input id="ocr-edit-' + idx + '" class="input" list="drug-datalist" style="flex:1;min-height:38px;padding:6px 10px;font-size:0.85rem;" value="' + escHtml(m.name) + '" />'
+            + '<button type="button" class="btn btn-navy btn-sm" onclick="confirmManualMedicine(' + idx + ')">Confirm</button>'
             + '</div></div>';
         }
 
@@ -2698,8 +2788,8 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         const safeName = escHtml(m.name).replace(/'/g, "\\'");
         const doseLabel = (m.strength > 0 ? m.strength + " " + m.unit : "") + " " + m.freqCode;
         html += '<div class="row-flex">'
-          + '<button type="button" class="btn btn-primary btn-sm" onclick="sendOcrToDosage(\'' + safeName + '\',' + (m.strength || 0) + ',\'' + escHtml(m.unit) + '\',' + m.doses + ')">Verify Dosage Safety &rarr;</button>'
-          + '<button type="button" class="btn btn-outline btn-sm" onclick="quickSaveToPillbox(\'' + safeName + '\',\'' + escHtml(doseLabel.trim()) + '\')">+ Save to My Pillbox</button>'
+          + '<button type="button" class="btn btn-primary btn-sm" onclick="sendOcrToDosage(\'' + safeName + '\',' + (m.strength || 0) + ',\'' + escHtml(m.unit) + '\',' + m.doses + ')">Check Dosage Safety &rarr;</button>'
+          + '<button type="button" class="btn btn-outline btn-sm" onclick="quickSaveToPillbox(\'' + safeName + '\',\'' + escHtml(doseLabel.trim()) + '\')">+ Save to Pillbox</button>'
           + '</div>';
 
         card.innerHTML = html;
@@ -2707,7 +2797,6 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       });
 
       box.classList.remove("hidden");
-      updateAppBarBackVisibility();
       renderDetailedMedicinePanel(meds);
     }
 
@@ -2738,28 +2827,28 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         card.innerHTML =
           '<div class="row-flex" style="justify-content:space-between;align-items:flex-start;">'
           + '<div>'
-          + '<div class="row-flex" style="gap:8px;">'
-          + '<strong style="font-size:1.1rem;color:#0F2A4A;">' + escHtml(m.name) + '</strong>'
+          + '<div class="row-flex" style="gap:7px;">'
+          + '<strong style="font-size:1.06rem;color:#0B2545;">' + escHtml(m.name) + '</strong>'
           + (mono ? '<span class="badge badge-blue">RxCUI: ' + escHtml(mono.rxcui) + '</span>' : '')
           + (mono ? '<span class="badge badge-teal">' + escHtml(mono.drug_class) + '</span>' : '')
           + (mono ? '<span class="badge badge-green">' + escHtml(mono.rx_status) + '</span>' : '')
           + '</div>'
-          + '<div style="font-size:0.83rem;color:#334155;margin-top:4px;"><strong>Active Composition:</strong> ' + escHtml(comp) + '</div>'
-          + '<div style="font-size:0.79rem;color:#64748B;margin-top:2px;"><strong>Common Brands:</strong> ' + escHtml(brands) + (mfg ? ' &bull; <strong>Manufacturer:</strong> ' + escHtml(mfg) : '') + '</div>'
+          + '<div style="font-size:0.82rem;color:#334155;margin-top:4px;"><strong>Active Composition:</strong> ' + escHtml(comp) + '</div>'
+          + '<div style="font-size:0.78rem;color:#64748B;margin-top:2px;"><strong>Common Brands:</strong> ' + escHtml(brands) + (mfg ? ' &bull; <strong>Manufacturer:</strong> ' + escHtml(mfg) : '') + '</div>'
           + '</div>'
-          + '<button type="button" class="btn btn-primary btn-sm" onclick="sendOcrToDosage(\'' + escHtml(m.name).replace(/'/g, "\\'") + '\',' + (m.strength || 0) + ',\'' + escHtml(m.unit) + '\',' + m.doses + ')">Verify Dosage Safety &rarr;</button>'
+          + '<button type="button" class="btn btn-primary btn-sm" onclick="sendOcrToDosage(\'' + escHtml(m.name).replace(/'/g, "\\'") + '\',' + (m.strength || 0) + ',\'' + escHtml(m.unit) + '\',' + m.doses + ')">Check Dosage Safety &rarr;</button>'
           + '</div>'
           + '<div class="detail-grid">'
           + '<div class="detail-subbox"><h4>Detailed Therapeutic Uses</h4><p style="color:#334155;">' + escHtml(uses) + '</p></div>'
           + '<div class="detail-subbox"><h4>Common Side Effects</h4><div class="tag-list">'
           + commonTags.map(function (t) { return '<span class="effect-tag">' + escHtml(t) + '</span>'; }).join("")
           + '</div>'
-          + '<div class="alert-box alert-red" style="margin-top:10px;padding:9px 11px;font-size:0.79rem;"><strong>Serious / Excess-Dose Toxicology:</strong> ' + escHtml(serious) + '</div>'
+          + '<div class="alert-box alert-red" style="margin-top:10px;padding:9px 11px;font-size:0.78rem;"><strong>Serious / Overdose Toxicology:</strong> ' + escHtml(serious) + '</div>'
           + '</div>'
           + '</div>'
           + '<div class="precaution-grid">'
-          + '<div class="precaution-tile"><strong>Pregnancy Category</strong>' + escHtml(mono ? mono.pregnancy_cat : "Consult doctor") + '</div>'
-          + '<div class="precaution-tile"><strong>Alcohol Warning</strong>' + escHtml(mono ? mono.alcohol_warning : "Avoid alcohol") + '</div>'
+          + '<div class="precaution-tile"><strong>Pregnancy</strong>' + escHtml(mono ? mono.pregnancy_cat : "Consult doctor") + '</div>'
+          + '<div class="precaution-tile"><strong>Alcohol</strong>' + escHtml(mono ? mono.alcohol_warning : "Avoid alcohol") + '</div>'
           + '<div class="precaution-tile"><strong>Contraindications</strong>' + escHtml(mono ? mono.contraindications : "Known hypersensitivity") + '</div>'
           + '<div class="precaution-tile"><strong>Administration Tip</strong>' + escHtml(mono ? mono.admin_tip : "Follow prescribed schedule") + '</div>'
           + '</div>';
@@ -2915,7 +3004,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         preds.slice(0, 3).forEach(function (p, i) {
           const prob = p.probability <= 1 ? Math.round(p.probability * 1000) / 10 : Math.round(p.probability * 10) / 10;
           html += '<div style="margin-bottom:9px;">'
-            + '<div class="row-flex" style="justify-content:space-between;font-size:0.85rem;">'
+            + '<div class="row-flex" style="justify-content:space-between;font-size:0.84rem;">'
             + '<strong>' + (i + 1) + '. ' + escHtml(p.disease || p.condition || p.name) + '</strong>'
             + '<span style="font-weight:800;color:#0D7377;">' + prob + '%</span></div>'
             + '<div class="prog-track"><div class="prog-fill" style="width:' + Math.min(100, prob) + '%;"></div></div>'
@@ -2941,13 +3030,13 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
           const dName = typeof dr === "string" ? dr : (dr.drug_name || dr.name || "Medicine");
           const allergyHit = isDrugAllergic(dName, allergies);
           if (allergyHit) {
-            html += '<div class="alert-box alert-red" style="padding:9px 11px;font-size:0.8rem;">'
+            html += '<div class="alert-box alert-red" style="padding:9px 11px;font-size:0.79rem;">'
               + '<strong>EXCLUDED (Allergy Conflict): ' + escHtml(dName) + '</strong> &mdash; ' + escHtml(allergyHit)
               + '</div>';
           } else {
-            const rating = dr.rating ? ' <span style="font-size:0.73rem;color:#64748B;">(Rating ' + dr.rating + '/10)</span>' : '';
+            const rating = dr.rating ? ' <span style="font-size:0.72rem;color:#64748B;">(' + dr.rating + '/10)</span>' : '';
             html += '<div class="row-flex" style="justify-content:space-between;padding:8px 10px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;">'
-              + '<span style="font-size:0.85rem;font-weight:700;color:#0F2A4A;">' + escHtml(dName) + rating + '</span>'
+              + '<span style="font-size:0.84rem;font-weight:700;color:#0B2545;">' + escHtml(dName) + rating + '</span>'
               + '<button type="button" class="btn btn-outline btn-sm" onclick="sendOcrToDosage(\'' + escHtml(dName).replace(/'/g, "\\'") + '\',0,\'mg\',1)">Check Dosage &rarr;</button>'
               + '</div>';
           }
@@ -3058,7 +3147,8 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
 
       const ratio = dailyMg / safeMax;
       const maxTabs = Math.floor(safeMax / unitMg);
-      const steroidDurationFlag = mono.generic === "Prednisolone" && durationDays > 10;
+      const isSteroid = mono.generic === "Prednisolone" || mono.generic === "Dexamethasone";
+      const steroidDurationFlag = isSteroid && durationDays > 10;
 
       if (ratio > 1.25) shapDrivers.unshift({ feature: "Excess Daily Dose (" + ratio.toFixed(2) + "x)", value: 0.48 });
       else if (ratio > 1.0) shapDrivers.unshift({ feature: "Borderline Excess (" + ratio.toFixed(2) + "x)", value: 0.29 });
@@ -3066,7 +3156,6 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
 
       if (steroidDurationFlag) shapDrivers.unshift({ feature: "Steroid Duration > 10 Days", value: 0.38 });
 
-      // 4-Tier Severity Evaluation (T1 Green, T2 Blue, T3 Amber, T4 Red)
       let tierClass = "alert-green";
       let tierTitle = "T1 (Green — Verified Safe: " + ratio.toFixed(2) + "x Ceiling)";
       let tierMsg = "Prescribed daily dose is safely within age- and renal-adjusted clinical bounds.";
@@ -3096,7 +3185,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         + '<div class="metric-tile"><div class="metric-label">Max Tablets / Day</div><div class="metric-val">' + maxTabs + ' tab(s)</div><div class="metric-sub">at ' + strength + ' ' + unit + '/tab</div></div>'
         + '</div>'
         + buildTreeShapChartHtml("TreeSHAP Dosage Safety Risk Attribution", shapDrivers)
-        + '<div class="med-card" style="font-size:0.83rem;">'
+        + '<div class="med-card" style="font-size:0.82rem;margin-bottom:0;">'
         + '<div><strong>Pharmacokinetic Basis:</strong> ' + cohortNote + '</div>'
         + '<div style="margin-top:6px;"><strong>Excess-Dosage Organ Toxicology:</strong> ' + escHtml(mono.serious_side_effects) + '</div>'
         + '<div style="margin-top:6px;"><strong>Administration Tip:</strong> ' + escHtml(mono.admin_tip) + '</div>'
@@ -3158,7 +3247,6 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         }
       }
 
-      // Duplicate therapeutic classes
       const classMap = {};
       resolved.forEach(function (item) {
         if (!item.mono) return;
@@ -3178,15 +3266,13 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         }
       });
 
-      // Prolonged steroid duration check (>10 days)
       resolved.forEach(function (item) {
-        if (item.generic === "Prednisolone" && days > 10) {
-          alerts.push({ level: "red", title: "T4 (Prolonged High-Risk Duration): Prednisolone for " + days + " Days", detail: "Unmonitored corticosteroid use beyond 10 days risks steroid-induced cataracts, glaucoma (IOP elevation), and adrenal suppression." });
+        if ((item.generic === "Prednisolone" || item.generic === "Dexamethasone") && days > 10) {
+          alerts.push({ level: "red", title: "T4 (Prolonged High-Risk Duration): " + item.generic + " for " + days + " Days", detail: "Unmonitored corticosteroid use beyond 10 days risks steroid-induced cataracts, glaucoma (IOP elevation), and adrenal suppression." });
           shapList.push({ feature: "Corticosteroid > 10 Days", value: 0.41 });
         }
       });
 
-      // Allergy & cross-reactivity
       allergiesRaw.forEach(function (al) {
         const hitItem = resolved.find(function (item) { return isDrugAllergic(item.generic, [al]); });
         if (hitItem) {
@@ -3308,9 +3394,16 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
 
     function renderPillbox() {
       const list = document.getElementById("pb-list");
-      document.getElementById("pb-count-badge").textContent = pillboxItems.length + " active";
-      if (pillboxItems.length === 0) {
-        list.innerHTML = '<div class="empty-state">No medicines saved yet. Add a medicine on the left or click <strong>+ Save to My Pillbox</strong> after scanning a strip/prescription.</div>';
+      const total = pillboxItems.length;
+      const takenCount = pillboxItems.filter(function (it) { return it.taken; }).length;
+      const pct = total > 0 ? Math.round((takenCount / total) * 100) : 0;
+
+      document.getElementById("pb-count-badge").textContent = total + " active";
+      document.getElementById("pb-adherence-pct").textContent = pct + "% (" + takenCount + "/" + total + ")";
+      document.getElementById("pb-adherence-bar").style.width = pct + "%";
+
+      if (total === 0) {
+        list.innerHTML = '<div class="empty-state">No medicines saved yet. Add a medicine on the left or tap <strong>+ Save to Pillbox</strong> after scanning a strip/prescription.</div>';
         return;
       }
       list.innerHTML = "";
@@ -3321,7 +3414,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
         card.style.marginBottom = "0";
         card.innerHTML =
           '<div class="row-flex" style="justify-content:space-between;">'
-          + '<div><strong style="color:#0F2A4A;">' + escHtml(it.name) + '</strong> '
+          + '<div><strong style="color:#0B2545;">' + escHtml(it.name) + '</strong> '
           + (r.mono ? '<span class="badge badge-blue">RxCUI ' + r.mono.rxcui + '</span>' : '')
           + '<div style="font-size:0.78rem;color:#475569;margin-top:2px;">' + escHtml(it.dose) + ' &bull; Reminder: ' + escHtml(it.time) + '</div></div>'
           + '<div class="row-flex">'
