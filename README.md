@@ -1,11 +1,11 @@
 ---
 title: PharmaLens AI
-emoji: 🩺
+emoji: 💊
 colorFrom: blue
-colorTo: green
-sdk: docker
+colorTo: indigo
+sdk: gradio
+app_file: app.py
 app_port: 7860
-pinned: false
 ---
 
 # PharmaLens AI — Explainable Clinical Decision-Support 

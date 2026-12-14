@@ -1,0 +1,366 @@
+[33mcommit 078b33cfd3a7f3057846e1ee28c8359868b81c24[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31mhf/main[m[33m)[m
+Author: nagavarunsandeep <nagavarunsandeep@gmail.com>
+Date:   Mon Dec 14 16:31:39 2026 +0530
+
+    Deploy PharmaLens AI to Hugging Face
+
+[1mdiff --git a/README.md b/README.md[m
+[1mindex d1404a0..8ddf49d 100644[m
+[1m--- a/README.md[m
+[1m+++ b/README.md[m
+[36m@@ -1,4 +1,14 @@[m
+[31m-# PharmaLens AI — Explainable Clinical Decision-Support Suite[m
+[32m+[m[32m---[m
+[32m+[m[32mtitle: PharmaLens AI[m
+[32m+[m[32memoji: 🩺[m
+[32m+[m[32mcolorFrom: blue[m
+[32m+[m[32mcolorTo: green[m
+[32m+[m[32msdk: docker[m
+[32m+[m[32mapp_port: 7860[m
+[32m+[m[32mpinned: false[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m# PharmaLens AI — Explainable Clinical Decision-Support[m[41m [m
+ [m
+ [![Live Demo](https://img.shields.io/badge/Live%20App-Hugging%20Face%20Spaces-yellow?style=for-the-badge&logo=huggingface)](https://nagavarunsandeep-pharmalens-ai.hf.space)[m
+ [![Backend](https://img.shields.io/badge/Backend-FastAPI%20%2B%20Uvicorn-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)[m
+
+[33mcommit 0d5ce16b7ce731f68f5f033b667dd9ec8a10214a[m
+Author: Naga Varun Sandeep Talapanti <nagavarunsandeep@gmail.com>
+Date:   Mon Dec 14 16:18:29 2026 +0530
+
+    Update README.md
+
+[1mdiff --git a/README.md b/README.md[m
+[1mindex 68ee5ef..d1404a0 100644[m
+[1m--- a/README.md[m
+[1m+++ b/README.md[m
+[36m@@ -172,10 +172,10 @@[m [mPharmaLens_Training/[m
+ Developed as a Final-Year B.Tech Project at **Mohan Babu University, Tirupati, Andhra Pradesh, India**  [m
+ **Department of Computer Science and Engineering (Artificial Intelligence & Machine Learning)** — *Batch #04 – B8*[m
+ [m
+[31m-| Role | Name | Roll Number / Designation | Email |[m
+[32m+[m[32m| Role | Name | Roll Number | Email |[m
+ | :--- | :--- | :--- | :--- |[m
+[31m-| **Project Guide** | Mr. M. Chiranjeevi | Assistant Professor, Dept. of CSE (AI & ML) | mallarapu.chiranjeevi@gmail.com |[m
+ | **Program Head** | Dr. P. Dhanalakshmi | Professor & Head, Dept. of CSE (AI & ML) | — |[m
+[32m+[m[32m| **Project Guide** | Mr. M. Chiranjeevi | Assistant Professor, Dept. of CSE (AI & ML) | mallarapu.chiranjeevi@gmail.com |[m
+ | **Team Member 1** | Penmatsa Sri Saranya | 23102A010609 | srisaranya.p3345@gmail.com |[m
+ | **Team Member 2** | Ragolu Madhu | 23102A010615 | ragolu111@gmail.com |[m
+ | **Team Member 3** | Talapanti Naga Varun Sandeep | 23102A010575 | nagavarunsandeep@gmail.com |[m
+
+[33mcommit 25a68f09cf32be117c14aeeee483e6b3aa3c1007[m
+Author: Naga Varun Sandeep Talapanti <nagavarunsandeep@gmail.com>
+Date:   Mon Dec 14 16:07:44 2026 +0530
+
+    Update README.md
+
+[1mdiff --git a/README.md b/README.md[m
+[1mindex c51e6e3..68ee5ef 100644[m
+[1m--- a/README.md[m
+[1m+++ b/README.md[m
+[36m@@ -1,40 +1,134 @@[m
+[31m-📌 OverviewPreventable medication errors remain a leading cause of avoidable patient harm outside hospital walls. Patients and caregivers frequently struggle to decipher cursive handwritten prescriptions, distinguish look-alike tablet blister strips, calculate safe pediatric or geriatric daily dosage ceilings, and detect dangerous drug-drug interactions (DDIs).PharmaLens AI is a publicly deployed, mobile-accessible clinical decision-support platform that unites Dual-Mode Prescription & Blister-Strip OCR, 100-Class Explainable Disease Prediction (XGBoost + TreeSHAP), Age-Stratified & Renal-Adjusted Dosage Safety, DDI & Allergy Cross-Reactivity Screening, and an Offline Regimen Pillbox inside a Flutter Material 3 responsive interface hosted 24/7 over HTTPS.⚠️ Medical Disclaimer: PharmaLens AI is strictly an assistive clinical decision-support prototype developed for academic research. It does not replace licensed medical advice, diagnosis, or pharmacist verification.🏗️ System Architectureflowchart LR[m
+[31m-    subgraph Client ["📱 Client Layer (HTTPS / Mobile Web & Flutter M3)"][m
+[31m-        A1["WebRTC Live Camera & File Upload"][m
+[31m-        A2["5-Tab Material 3 UI + Back-Button Guard"][m
+[31m-        A3["Offline My Pillbox (localStorage)"][m
+[31m-    end[m
+[31m-[m
+[31m-    subgraph API ["⚡ FastAPI + Uvicorn REST Service (app.py / main.py)"][m
+[31m-        B1["/api/v1/ocr/image & /parse"][m
+[31m-        B2["/api/v1/predict/disease"][m
+[31m-        B3["/api/v1/safety/dosage & /ddi"][m
+[31m-    end[m
+[31m-[m
+[31m-    subgraph AI ["🧠 AI, OCR & Pharmacokinetic Core"][m
+[31m-        C1["EasyOCR + TrOCR Fallback (<0.85)\nStop-Word Filter + Synonym Map + RapidFuzz"][m
+[31m-        C2["XGBoost (100 Diseases)\n+ Exact TreeSHAP Top-6 Drivers"][m
+[31m-        C3["Pediatric Weight & Mosteller BSA\nGeriatric Cockcroft-Gault CrCl + DDI Graph"][m
+[31m-    end[m
+[31m-[m
+[31m-    subgraph Data ["🗄️ Embedded Knowledge Base & Git LFS"][m
+[31m-        D1[("SQLite: pharmalens_kb.db\n4 Indexed Clinical Tables")][m
+[31m-        D2["xgb_disease_model.json\ndisease_metadata.joblib"][m
+[31m-    end[m
+[31m-[m
+[31m-    Client <-->|HTTPS / JSON| API[m
+[31m-    B1 --> C1[m
+[31m-    B2 --> C2[m
+[31m-    B3 --> C3[m
+[31m-    C1 & C2 & C3 <--> Data[m
+[31m-✨ Core Clinical Modules1. 📷 Dual-Mode Prescription & Tablet-Label OCRStrictly Separated Pipelines:Tablet Strip / Blister Pack Mode: Sends untouched original photos directly to FastAPI EasyOCR for maximum accuracy on metallic strips.Handwritten Doctor Prescription Mode: Dedicated cursive pipeline with optional gentle contrast/upscale enhancement and optional Gemini Vision boost.Lexical Normalization & Safety Gate: Strips packaging noise (batch, mfg, exp, mrp), normalizes units (mg, mcg, g), maps international synonyms (Paracetamol ↔ Acetaminophen, Amoxycillin ↔ Amoxicillin, Salbutamol ↔ Albuterol), resolves RxNorm RxCUI codes, and enforces an 82% manual confirmation gate so illegible tokens are never guessed silently.Detailed Medicine Information Panel: Displays active salt composition, common Indian brands, therapeutic uses, common/serious side effects, pregnancy category, alcohol warnings, and contraindications.2. 🩺 Explainable 100-Class Disease Prediction & Allergy-Filtered RecsMulti-class XGBoost classifier trained across 100 outpatient conditions (87.17% Top-1, 98.13% Top-3 accuracy).Supports both multi-symptom triage and Direct Disease Query.Computes exact local TreeSHAP attributions rendered as horizontal signed bar charts showing the Top-6 driving symptoms.Automatically filters recommended medications against the user's recorded allergies (e.g., excluding Amoxicillin when Penicillin allergy is present).3. 🛡️ Age-Stratified & Renal-Adjusted Dosage SafetyPediatric Cohort (< 18 yrs): Validates both weight-based limits ($D_{\text{safe}} = \min(c_{\text{ped}} \cdot W, D_{\text{adult\_max}})$) and Mosteller Body Surface Area (BSA) scaling.Geriatric Cohort (≥ 65 yrs): Computes Cockcroft-Gault Creatinine Clearance ($\text{CrCl}$) and Giusti-Hayton renal scaling ($Q_{\text{renal}}$), flagging unverified renal clearance when Serum Creatinine is omitted.Verified 42-Drug Monograph Guard: Prevents dangerous default-ceiling bugs by enforcing verified per-drug ceilings and an Amber fail-safe for unknown drugs.4-Tier Clinical Alerts:🟢 T1 (Green): Verified Safe ($R_{\text{OD}} \le 1.0$)🔵 T2 (Blue): Minor / Monitor ($> 85\%$ ceiling or unverified geriatric $S_{\text{cr}}$)🟡 T3 (Amber): Moderate Caution ($1.0 < R_{\text{OD}} \le 1.25$)🔴 T4 (Red): Critical Overdose ($R_{\text{OD}} > 1.25$) or Prolonged Steroid Hazard (> 10 days) with organ-specific toxicology & TreeSHAP rationale.4. ⚠️ DDI Graph, Duplicate Therapy & Allergy Cross-Reactivity ValidatorScreens 16+ high-severity pairwise DDIs (Warfarin + Aspirin, Metformin + Ibuprofen, Atorvastatin + Clarithromycin, Sildenafil + Nitroglycerin, Omeprazole + Clopidogrel, etc.).Detects duplicate therapeutic classes (e.g., dual NSAIDs or dual PPIs), prolonged corticosteroid duration (> 10 days), and beta-lactam / NSAID / sulfa allergy cross-reactivity.5. 📱 Flutter Material 3 Mobile Shell & Offline My PillboxResponsive Material 3 mobile shell with a fixed 5-tab Bottom NavigationBar on mobile viewports, History API / PopScope back-button guard (pressing Back always returns cleanly to OCR Home without closing the app), embedded native Flutter lib/main.dart viewer, and a local My Pillbox adherence tracker with 1-tap regimen DDI screening.🛠️ Technology StackLayerTechnologiesRole in PharmaLens AIFrontend UIHTML5, CSS3 (Material 3), Vanilla JS, WebRTC Camera APIResponsive 5-tab mobile web app, live camera scanning, TreeSHAP charts, offline Pillbox.Native MobileFlutter (Material 3), Google ML Kit, PopScopeCross-platform Android/iOS client (lib/main.dart) connected to FastAPI REST endpoints.Backend APIPython, FastAPI, Uvicorn, PydanticServes static UI and 6 validated REST inference endpoints with in-memory image decoding (io.BytesIO).OCR & NLPEasyOCR, PyTorch (CPU), TrOCR (optional), RapidFuzzDual-mode text extraction, low-confidence fallback (< 0.85), synonym mapping & fuzzy matching.ML & XAIXGBoost, Scikit-learn, TreeSHAP (shap), Pandas100-class disease classifier with production-resilient multi-class TreeSHAP explainer.DatabaseEmbedded SQLite (artifacts/pharmalens_kb.db)Fast, rate-limit-free local clinical KB (medicine_details, generic_drugs, condition_top_drugs, drugs_side_effects).Cloud & DevOpsHugging Face Spaces, GitHub, Git LFSPermanent 24/7 public HTTPS hosting (port 7860) and LFS tracking for > 10 MiB ML artifacts.🔌 FastAPI REST EndpointsEndpointMethodDescription/GETServes the responsive 5-tab PharmaLens AI web application (index.html)./api/v1/symptomsGETReturns the sorted symptom vocabulary loaded from disease_metadata.joblib./api/v1/ocr/imagePOSTDecodes uploaded/camera image in memory (io.BytesIO) and runs EasyOCR (+ optional TrOCR)./api/v1/ocr/parsePOSTFilters stop-words, extracts dosage strength, maps synonyms, and matches SQLite records./api/v1/predict/diseasePOSTRuns 100-class XGBoost prediction, Top-6 TreeSHAP attributions, and Top-5 drug lookup./api/v1/safety/dosagePOSTComputes adult, pediatric weight/BSA, and geriatric Cockcroft-Gault safe dosage ceilings./api/v1/safety/ddiPOSTScreens pairwise DDIs, duplicate classes, allergy cross-reactivity, and safety monographs.📊 Experimental Benchmarks100-Class Disease Classifier ComparisonClassifierTop-1 AccuracyTop-3 AccuracyExplainabilityStatusNaive Bayes74.50%89.10%Log-OddsBaselineDecision Tree78.20%91.40%Path RulesBaselineRandom Forest83.60%95.80%TreeSHAPBaselineXGBoost (PharmaLens AI)87.17%98.13%Exact TreeSHAPDeployedOCR Recognition Lift (EasyOCR → + Synonym & RapidFuzz Normalization)Capture ConditionRaw EasyOCR+ Synonym & RapidFuzzGainPrinted Pharmacy Labels91.5%98.2%+6.7%Tablet Blister Packs84.0%94.8%+10.8%Low-Light Mobile Captures74.5%90.6%+16.1%Semi-Legible Handwritten Scripts66.0%85.4%+19.4%⚡ Quick Start & Deployment1. Clone Repository (with Git LFS)git lfs install[m
+[32m+[m[32m# PharmaLens AI — Explainable Clinical Decision-Support Suite[m
+[32m+[m
+[32m+[m[32m[![Live Demo](https://img.shields.io/badge/Live%20App-Hugging%20Face%20Spaces-yellow?style=for-the-badge&logo=huggingface)](https://nagavarunsandeep-pharmalens-ai.hf.space)[m
+[32m+[m[32m[![Backend](https://img.shields.io/badge/Backend-FastAPI%20%2B%20Uvicorn-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)[m
+[32m+[m[32m[![ML & XAI](https://img.shields.io/badge/ML%20%26%20XAI-XGBoost%20%2B%20TreeSHAP-1F4E79?style=for-the-badge)](https://xgboost.readthedocs.io/)[m
+[32m+[m[32m[![OCR](https://img.shields.io/badge/OCR-EasyOCR%20%2B%20TrOCR-C55A11?style=for-the-badge)](https://github.com/JaidedAI/EasyOCR)[m
+[32m+[m[32m[![Database](https://img.shields.io/badge/Knowledge%20Base-SQLite%20%2B%20Git%20LFS-003B57?style=for-the-badge&logo=sqlite)](https://www.sqlite.org/)[m
+[32m+[m
+[32m+[m[32m> **Scan • Predict • Verify** — A publicly deployed, mobile-accessible Explainable AI (XAI) clinical decision-support platform for prescription & tablet-label OCR, 100-class symptom-based disease prediction, age- and renal-adjusted dosage verification, and drug-drug interaction (DDI) screening.[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Overview[m
+[32m+[m
+[32m+[m[32mPreventable medication errors remain a major cause of avoidable patient harm outside hospital walls. Patients and caregivers frequently struggle to decipher handwritten prescriptions, distinguish look-alike tablet blister strips, calculate safe pediatric or geriatric daily limits, and detect dangerous drug-drug interactions (DDIs).[m
+[32m+[m
+[32m+[m[32m**PharmaLens AI** bridges the gap between opaque academic prototypes and accessible mobile clinical safety verification by unifying **dual-mode OCR**, **explainable machine learning (TreeSHAP)**, **pharmacokinetic dosage rules**, and **DDI/allergy screening** inside a single 24/7 public HTTPS web application.[m
+[32m+[m
+[32m+[m[32m* **Live Production App:** [https://nagavarunsandeep-pharmalens-ai.hf.space](https://nagavarunsandeep-pharmalens-ai.hf.space)[m
+[32m+[m[32m* **Privacy-by-Design:** Uploaded prescription and tablet-strip photos are decoded strictly in volatile memory (`io.BytesIO`) and are never written to server disk or logs.[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## System Architecture[m
+[32m+[m
+[32m+[m[32m```mermaid[m
+[32m+[m[32mflowchart LR[m
+[32m+[m[32m    A[Web & Mobile Client<br/>HTML5 / Flutter M3 UI<br/>WebRTC Live Camera] -->|HTTPS / JSON| B[FastAPI + Uvicorn<br/>REST Backend<br/>app.py / main.py][m
+[32m+[m[32m    B --> C[OCR & Lexical Engine<br/>EasyOCR + TrOCR Fallback<br/>RapidFuzz + Synonym Map][m
+[32m+[m[32m    B --> D[ML & XAI Core<br/>100-Class XGBoost<br/>Exact TreeSHAP Top-6][m
+[32m+[m[32m    B --> E[Clinical Safety Engine<br/>Pediatric / Cockcroft-Gault<br/>DDI & Allergy Rules][m
+[32m+[m[32m    C --> F[(SQLite Knowledge Base<br/>pharmalens_kb.db<br/>Git LFS Artifacts)][m
+[32m+[m[32m    D --> F[m
+[32m+[m[32m    E --> F[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Core Clinical Modules[m
+[32m+[m
+[32m+[m[32m### 1. Dual-Mode Prescription & Tablet-Label OCR[m
+[32m+[m[32m* **Tablet Strip / Blister Pack Mode:** Sends the untouched original photo directly to FastAPI EasyOCR for high accuracy on metallic blister strips.[m
+[32m+[m[32m* **Handwritten Doctor Prescription Mode:** Dedicated cursive pipeline with optional contrast/upscale pre-enhancement and optional Gemini Vision boost.[m
+[32m+[m[32m* **Lexical Normalization & Safety Gate:** Filters packaging noise (`batch`, `mfg`, `exp`, `mrp`), normalizes strength units (`mg`, `mcg`, `g`), maps international drug synonyms (`Paracetamol` ↔ `Acetaminophen`, `Amoxycillin` ↔ `Amoxicillin`, `Salbutamol` ↔ `Albuterol`), resolves RxNorm RxCUI codes, and enforces an **82% manual confirmation gate**.[m
+[32m+[m[32m* **Detailed Medicine Information Panel:** Displays active salt composition, common Indian brands, therapeutic uses, common/serious side effects, pregnancy category, alcohol warnings, and contraindications.[m
+[32m+[m
+[32m+[m[32m### 2. Explainable 100-Class Disease Prediction & Allergy-Filtered Recommendations[m
+[32m+[m[32m* Multi-class **XGBoost** classifier trained across **100 outpatient conditions** (**87.17% Top-1** and **98.13% Top-3** accuracy).[m
+[32m+[m[32m* Supports both **multi-symptom triage** and **Direct Disease Query**.[m
+[32m+[m[32m* Computes exact local **TreeSHAP** attributions rendered as horizontal signed bar charts showing the **Top-6 driving symptoms**.[m
+[32m+[m[32m* Automatically filters recommended medications against the user's recorded allergies (e.g., excluding Amoxicillin when Penicillin allergy is present).[m
+[32m+[m
+[32m+[m[32m### 3. Age-Stratified & Renal-Adjusted Dosage Safety[m
+[32m+[m[32m* **Pediatric Cohort (< 18 yrs):** Validates weight-based limits (`mg/kg/day` capped by adult max) and Mosteller Body Surface Area (BSA) scaling.[m
+[32m+[m[32m* **Geriatric Cohort (≥ 65 yrs):** Computes **Cockcroft-Gault Creatinine Clearance (CrCl)** and **Giusti-Hayton** renal scaling (`Q_renal`), flagging unverified renal clearance when Serum Creatinine is omitted.[m
+[32m+[m[32m* **Verified Clinical Monograph Guard:** Enforces verified per-drug daily ceilings with an Amber fail-safe for unknown drugs so low-mg tablets never fall back to unsafe defaults.[m
+[32m+[m[32m* **4-Tier Clinical Alert System:**[m
+[32m+[m[32m  * **T1 (Green):** Verified Safe (`R_OD <= 1.0`)[m
+[32m+[m[32m  * **T2 (Blue):** Minor / Monitor (`> 85%` ceiling or unverified geriatric `Scr`)[m
+[32m+[m[32m  * **T3 (Amber):** Moderate Caution (`1.0 < R_OD <= 1.25`)[m
+[32m+[m[32m  * **T4 (Red):** Critical Overdose (`R_OD > 1.25`) or Prolonged Steroid Hazard (`> 10 days`) with organ-specific toxicology guidance[m
+[32m+[m
+[32m+[m[32m### 4. DDI, Duplicate Therapy & Allergy Cross-Reactivity Validator[m
+[32m+[m[32m* Screens high-severity pairwise drug interactions including:[m
+[32m+[m[32m  * `Warfarin + Aspirin` (severe bleeding)[m
+[32m+[m[32m  * `Metformin + Ibuprofen` (lactic acidosis & acute kidney injury)[m
+[32m+[m[32m  * `Atorvastatin + Clarithromycin` (rhabdomyolysis)[m
+[32m+[m[32m  * `Sildenafil + Nitroglycerin` (life-threatening hypotension)[m
+[32m+[m[32m* Detects **duplicate therapeutic classes** (e.g., dual NSAIDs or dual PPIs) and **allergy cross-reactivity** (beta-lactam, NSAID, and sulfonamide families).[m
+[32m+[m
+[32m+[m[32m### 5. Local Offline Regimen Pillbox (`My Pillbox`)[m
+[32m+[m[32m* Saves verified medicines from OCR scans or manual entry directly to browser `localStorage` for daily adherence tracking and one-tap full-regimen DDI screening.[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Performance Benchmarks[m
+[32m+[m
+[32m+[m[32m### Disease Classification (100 Outpatient Conditions)[m
+[32m+[m
+[32m+[m[32m| Classifier Model | Top-1 Accuracy | Top-3 Accuracy | Explainability | Status |[m
+[32m+[m[32m| :--- | :---: | :---: | :--- | :--- |[m
+[32m+[m[32m| Naive Bayes | 74.50% | 89.10% | Log-Odds | Baseline |[m
+[32m+[m[32m| Decision Tree | 78.20% | 91.40% | Path Rules | Baseline |[m
+[32m+[m[32m| Random Forest | 83.60% | 95.80% | TreeSHAP | Baseline |[m
+[32m+[m[32m| **XGBoost (PharmaLens AI)** | **87.17%** | **98.13%** | **Exact TreeSHAP** | **Deployed** |[m
+[32m+[m
+[32m+[m[32m### OCR Lexical Normalization Gain[m
+[32m+[m
+[32m+[m[32m| Capture Condition | Raw EasyOCR | + Synonym Map & RapidFuzz |[m
+[32m+[m[32m| :--- | :---: | :---: |[m
+[32m+[m[32m| Printed Pharmacy Labels | 91.5% | **98.2%** |[m
+[32m+[m[32m| Metallic Tablet Blister Packs | 84.0% | **94.8%** |[m
+[32m+[m[32m| Low-Light Mobile Captures | 74.5% | **90.6%** |[m
+[32m+[m[32m| Semi-Legible Handwritten Scripts | 66.0% | **85.4%** |[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## FastAPI REST Endpoints[m
+[32m+[m
+[32m+[m[32m| Endpoint | Method | Clinical Function |[m
+[32m+[m[32m| :--- | :---: | :--- |[m
+[32m+[m[32m| `/` | `GET` | Serves the responsive 5-tab PharmaLens AI web interface (`index.html`). |[m
+[32m+[m[32m| `/api/v1/symptoms` | `GET` | Returns the sorted symptom vocabulary from `disease_metadata.joblib`. |[m
+[32m+[m[32m| `/api/v1/ocr/image` | `POST` | Runs EasyOCR (+ optional TrOCR fallback) on uploaded or camera images. |[m
+[32m+[m[32m| `/api/v1/ocr/parse` | `POST` | Extracts dosage strength, maps synonyms, and matches SQLite drug records. |[m
+[32m+[m[32m| `/api/v1/predict/disease` | `POST` | Predicts Top-3 diseases, Top-6 TreeSHAP drivers, and Top-5 recommended drugs. |[m
+[32m+[m[32m| `/api/v1/safety/dosage` | `POST` | Computes adult, pediatric, and geriatric Cockcroft-Gault dosage ceilings. |[m
+[32m+[m[32m| `/api/v1/safety/ddi` | `POST` | Screens pairwise DDIs, duplicate classes, and allergy cross-reactivity. |[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Quick Start & Deployment[m
+[32m+[m
+[32m+[m[32m### 1. Clone Repository (with Git LFS)[m
+[32m+[m
+[32m+[m[32m```bash[m
+[32m+[m[32mgit lfs install[m
+ git clone https://github.com/nagavarunsandeep/PharmaLens-AI.git[m
+ cd PharmaLens-AI[m
+[31m-2. Install Dependenciespython -m venv venv2[m
+[31m-# Windows PowerShell:[m
+[31m-.\venv2\Scripts\Activate.ps1[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m### 2. Install Dependencies[m
+[32m+[m
+[32m+[m[32m```bash[m
+ pip install -r requirements.txt[m
+[31m-3. Run Locally or Deploy via NPM Shortcuts# Run local FastAPI + Uvicorn server (http://127.0.0.1:8000)[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m### 3. Run Locally or Deploy via NPM Shortcuts[m
+[32m+[m
+[32m+[m[32m```bash[m
+[32m+[m[32m# Run local FastAPI server on http://127.0.0.1:8000[m
+ npm run live[m
+ [m
+ # Commit and push updates to GitHub[m
+[36m@@ -42,7 +136,22 @@[m [mnpm run git[m
+ [m
+ # Deploy directly to Hugging Face Spaces (HTTPS)[m
+ npm run face[m
+[31m-Production Engineering HighlightsPrivacy-by-Design: Prescription images are processed strictly in volatile RAM (io.BytesIO) and are never written to server disk.SHAP Multi-Class base_score Patch: Custom JSON normalizer in main.py resolves XGBoost stringified multi-class base_score arrays for seamless TreeSHAP loading.ZeroGPU DataLoader Patch: Startup wrapper in app.py enforces pin_memory=False so EasyOCR executes cleanly on CPU inside Hugging Face containers.📂 Repository StructurePharmaLens_Training/[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Production Engineering Highlights[m
+[32m+[m
+[32m+[m[32m* **ZeroGPU `DataLoader` Patch (`app.py`):** Patches `torch.utils.data.DataLoader` to enforce `pin_memory=False` so EasyOCR runs cleanly on CPU inside Hugging Face containers.[m
+[32m+[m[32m* **SHAP Multi-Class `base_score` Loader (`main.py`):** Normalizes XGBoost's stringified multi-class `base_score` arrays into a scalar float for seamless TreeSHAP initialization.[m
+[32m+[m[32m* **Git LFS Artifact Management:** Tracks `pharmalens_kb.db` and `xgb_disease_model.json` cleanly across GitHub and Hugging Face Spaces.[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Repository Structure[m
+[32m+[m
+[32m+[m[32m```text[m
+[32m+[m[32mPharmaLens_Training/[m
+ ├── app.py                     # Hugging Face Spaces entrypoint (port 7860 + ZeroGPU patch)[m
+ ├── main.py                    # FastAPI REST backend, OCR parser, XGBoost & TreeSHAP engine[m
+ ├── index.html                 # Flutter Material 3 responsive 5-tab clinical web suite[m
+[36m@@ -53,5 +162,27 @@[m [mProduction Engineering HighlightsPrivacy-by-Design: Prescription images are proc[m
+ │   ├── pharmalens_kb.db       # Embedded SQLite clinical knowledge base[m
+ │   ├── xgb_disease_model.json # Trained 100-class XGBoost classifier[m
+ │   └── disease_metadata.joblib# Feature vocabulary & label encoder[m
+[31m-└── 01_extract_data.py ... 06_evaluate_metrics.py  # Data, KB, training & evaluation scripts[m
+[31m-👥 Team & Academic CreditsDeveloped as a Final-Year B.Tech Project at Mohan Babu University, Tirupati, Andhra Pradesh, IndiaDepartment of Computer Science and Engineering (Artificial Intelligence & Machine Learning) — Batch #04 – B8RoleNameRoll Number / DesignationEmailProject GuideMr. M. ChiranjeeviAssistant Professor, Dept. of CSE (AI & ML)mallarapu.chiranjeevi@gmail.comProgram HeadDr. P. DhanalakshmiProfessor & Head, Dept. of CSE (AI & ML)—Team Member 1Penmatsa Sri Saranya23102A010609srisaranya.p3345@gmail.comTeam Member 2Ragolu Madhu23102A010615ragolu111@gmail.comTeam Member 3Talapanti Naga Varun Sandeep23102A010575nagavarunsandeep@gmail.comTeam Member 4Challa Santhosh23102A010569santhosh637325@gmail.com[m
+[32m+[m[32m└── 01_extract_data.py ... 06_evaluate_metrics.py[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Team & Academic Credits[m
+[32m+[m
+[32m+[m[32mDeveloped as a Final-Year B.Tech Project at **Mohan Babu University, Tirupati, Andhra Pradesh, India**[m[41m  [m
+[32m+[m[32m**Department of Computer Science and Engineering (Artificial Intelligence & Machine Learning)** — *Batch #04 – B8*[m
+[32m+[m
+[32m+[m[32m| Role | Name | Roll Number / Designation | Email |[m
+[32m+[m[32m| :--- | :--- | :--- | :--- |[m
+[32m+[m[32m| **Project Guide** | Mr. M. Chiranjeevi | Assistant Professor, Dept. of CSE (AI & ML) | mallarapu.chiranjeevi@gmail.com |[m
+[32m+[m[32m| **Program Head** | Dr. P. Dhanalakshmi | Professor & Head, Dept. of CSE (AI & ML) | — |[m
+[32m+[m[32m| **Team Member 1** | Penmatsa Sri Saranya | 23102A010609 | srisaranya.p3345@gmail.com |[m
+[32m+[m[32m| **Team Member 2** | Ragolu Madhu | 23102A010615 | ragolu111@gmail.com |[m
+[32m+[m[32m| **Team Member 3** | Talapanti Naga Varun Sandeep | 23102A010575 | nagavarunsandeep@gmail.com |[m
+[32m+[m[32m| **Team Member 4** | Challa Santhosh | 23102A010569 | santhosh637325@gmail.com |[m
+[32m+[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m## Disclaimer[m
+[32m+[m
+[32m+[m[32mPharmaLens AI is strictly an assistive clinical decision-support prototype developed for academic research and demonstration. It does not replace licensed medical advice, clinical diagnosis, or pharmacist verification.[m
+
+[33mcommit 92eb7b1a4b6d6a6c2bfec2b4be677d891135daff[m
+Author: Naga Varun Sandeep Talapanti <nagavarunsandeep@gmail.com>
+Date:   Mon Dec 14 15:54:37 2026 +0530
+
+    Enhance README with detailed project overview and architecture
+    
+    Expanded the overview and system architecture of PharmaLens AI, detailing its features, technology stack, and clinical modules.
+
+[1mdiff --git a/README.md b/README.md[m
+[1mindex 5ffed25..c51e6e3 100644[m
+[1m--- a/README.md[m
+[1m+++ b/README.md[m
+[36m@@ -1,11 +1,57 @@[m
+[31m-﻿---[m
+[31m-title: PharmaLens AI[m
+[31m-emoji: 💊[m
+[31m-colorFrom: blue[m
+[31m-colorTo: indigo[m
+[31m-sdk: gradio[m
+[31m-app_file: app.py[m
+[31m-app_port: 7860[m
+[31m----[m
+[31m-# PharmaLens AI[m
+[31m-Smart Medication Recommendation, Prescription OCR & Explainable Clinical Safety.[m
+[32m+[m[32m📌 OverviewPreventable medication errors remain a leading cause of avoidable patient harm outside hospital walls. Patients and caregivers frequently struggle to decipher cursive handwritten prescriptions, distinguish look-alike tablet blister strips, calculate safe pediatric or geriatric daily dosage ceilings, and detect dangerous drug-drug interactions (DDIs).PharmaLens AI is a publicly deployed, mobile-accessible clinical decision-support platform that unites Dual-Mode Prescription & Blister-Strip OCR, 100-Class Explainable Disease Prediction (XGBoost + TreeSHAP), Age-Stratified & Renal-Adjusted Dosage Safety, DDI & Allergy Cross-Reactivity Screening, and an Offline Regimen Pillbox inside a Flutter Material 3 responsive interface hosted 24/7 over HTTPS.⚠️ Medical Disclaimer: PharmaLens AI is strictly an assistive clinical decision-support prototype developed for academic research. It does not replace licensed medical advice, diagnosis, or pharmacist verification.🏗️ System Architectureflowchart LR[m
+[32m+[m[32m    subgraph Client ["📱 Client Layer (HTTPS / Mobile Web & Flutter M3)"][m
+[32m+[m[32m        A1["WebRTC Live Camera & File Upload"][m
+[32m+[m[32m        A2["5-Tab Material 3 UI + Back-Button Guard"][m
+[32m+[m[32m        A3["Offline My Pillbox (localStorage)"][m
+[32m+[m[32m    end[m
+[32m+[m
+[32m+[m[32m    subgraph API ["⚡ FastAPI + Uvicorn REST Service (app.py / main.py)"][m
+[32m+[m[32m        B1["/api/v1/ocr/image & /parse"][m
+[32m+[m[32m        B2["/api/v1/predict/disease"][m
+[32m+[m[32m        B3["/api/v1/safety/dosage & /ddi"][m
+[32m+[m[32m    end[m
+[32m+[m
+[32m+[m[32m    subgraph AI ["🧠 AI, OCR & Pharmacokinetic Core"][m
+[32m+[m[32m        C1["EasyOCR + TrOCR Fallback (<0.85)\nStop-Word Filter + Synonym Map + RapidFuzz"][m
+[32m+[m[32m        C2["XGBoost (100 Diseases)\n+ Exact TreeSHAP Top-6 Drivers"][m
+[32m+[m[32m        C3["Pediatric Weight & Mosteller BSA\nGeriatric Cockcroft-Gault CrCl + DDI Graph"][m
+[32m+[m[32m    end[m
+[32m+[m
+[32m+[m[32m    subgraph Data ["🗄️ Embedded Knowledge Base & Git LFS"][m
+[32m+[m[32m        D1[("SQLite: pharmalens_kb.db\n4 Indexed Clinical Tables")][m
+[32m+[m[32m        D2["xgb_disease_model.json\ndisease_metadata.joblib"][m
+[32m+[m[32m    end[m
+[32m+[m
+[32m+[m[32m    Client <-->|HTTPS / JSON| API[m
+[32m+[m[32m    B1 --> C1[m
+[32m+[m[32m    B2 --> C2[m
+[32m+[m[32m    B3 --> C3[m
+[32m+[m[32m    C1 & C2 & C3 <--> Data[m
+[32m+[m[32m✨ Core Clinical Modules1. 📷 Dual-Mode Prescription & Tablet-Label OCRStrictly Separated Pipelines:Tablet Strip / Blister Pack Mode: Sends untouched original photos directly to FastAPI EasyOCR for maximum accuracy on metallic strips.Handwritten Doctor Prescription Mode: Dedicated cursive pipeline with optional gentle contrast/upscale enhancement and optional Gemini Vision boost.Lexical Normalization & Safety Gate: Strips packaging noise (batch, mfg, exp, mrp), normalizes units (mg, mcg, g), maps international synonyms (Paracetamol ↔ Acetaminophen, Amoxycillin ↔ Amoxicillin, Salbutamol ↔ Albuterol), resolves RxNorm RxCUI codes, and enforces an 82% manual confirmation gate so illegible tokens are never guessed silently.Detailed Medicine Information Panel: Displays active salt composition, common Indian brands, therapeutic uses, common/serious side effects, pregnancy category, alcohol warnings, and contraindications.2. 🩺 Explainable 100-Class Disease Prediction & Allergy-Filtered RecsMulti-class XGBoost classifier trained across 100 outpatient conditions (87.17% Top-1, 98.13% Top-3 accuracy).Supports both multi-symptom triage and Direct Disease Query.Computes exact local TreeSHAP attributions rendered as horizontal signed bar charts showing the Top-6 driving symptoms.Automatically filters recommended medications against the user's recorded allergies (e.g., excluding Amoxicillin when Penicillin allergy is present).3. 🛡️ Age-Stratified & Renal-Adjusted Dosage SafetyPediatric Cohort (< 18 yrs): Validates both weight-based limits ($D_{\text{safe}} = \min(c_{\text{ped}} \cdot W, D_{\text{adult\_max}})$) and Mosteller Body Surface Area (BSA) scaling.Geriatric Cohort (≥ 65 yrs): Computes Cockcroft-Gault Creatinine Clearance ($\text{CrCl}$) and Giusti-Hayton renal scaling ($Q_{\text{renal}}$), flagging unverified renal clearance when Serum Creatinine is omitted.Verified 42-Drug Monograph Guard: Prevents dangerous default-ceiling bugs by enforcing verified per-drug ceilings and an Amber fail-safe for unknown drugs.4-Tier Clinical Alerts:🟢 T1 (Green): Verified Safe ($R_{\text{OD}} \le 1.0$)🔵 T2 (Blue): Minor / Monitor ($> 85\%$ ceiling or unverified geriatric $S_{\text{cr}}$)🟡 T3 (Amber): Moderate Caution ($1.0 < R_{\text{OD}} \le 1.25$)🔴 T4 (Red): Critical Overdose ($R_{\text{OD}} > 1.25$) or Prolonged Steroid Hazard (> 10 days) with organ-specific toxicology & TreeSHAP rationale.4. ⚠️ DDI Graph, Duplicate Therapy & Allergy Cross-Reactivity ValidatorScreens 16+ high-severity pairwise DDIs (Warfarin + Aspirin, Metformin + Ibuprofen, Atorvastatin + Clarithromycin, Sildenafil + Nitroglycerin, Omeprazole + Clopidogrel, etc.).Detects duplicate therapeutic classes (e.g., dual NSAIDs or dual PPIs), prolonged corticosteroid duration (> 10 days), and beta-lactam / NSAID / sulfa allergy cross-reactivity.5. 📱 Flutter Material 3 Mobile Shell & Offline My PillboxResponsive Material 3 mobile shell with a fixed 5-tab Bottom NavigationBar on mobile viewports, History API / PopScope back-button guard (pressing Back always returns cleanly to OCR Home without closing the app), embedded native Flutter lib/main.dart viewer, and a local My Pillbox adherence tracker with 1-tap regimen DDI screening.🛠️ Technology StackLayerTechnologiesRole in PharmaLens AIFrontend UIHTML5, CSS3 (Material 3), Vanilla JS, WebRTC Camera APIResponsive 5-tab mobile web app, live camera scanning, TreeSHAP charts, offline Pillbox.Native MobileFlutter (Material 3), Google ML Kit, PopScopeCross-platform Android/iOS client (lib/main.dart) connected to FastAPI REST endpoints.Backend APIPython, FastAPI, Uvicorn, PydanticServes static UI and 6 validated REST inference endpoints with in-memory image decoding (io.BytesIO).OCR & NLPEasyOCR, PyTorch (CPU), TrOCR (optional), RapidFuzzDual-mode text extraction, low-confidence fallback (< 0.85), synonym mapping & fuzzy matching.ML & XAIXGBoost, Scikit-learn, TreeSHAP (shap), Pandas100-class disease classifier with production-resilient multi-class TreeSHAP explainer.DatabaseEmbedded SQLite (artifacts/pharmalens_kb.db)Fast, rate-limit-free local clinical KB (medicine_details, generic_drugs, condition_top_drugs, drugs_side_effects).Cloud & DevOpsHugging Face Spaces, GitHub, Git LFSPermanent 24/7 public HTTPS hosting (port 7860) and LFS tracking for > 10 MiB ML artifacts.🔌 FastAPI REST EndpointsEndpointMethodDescription/GETServes the responsive 5-tab PharmaLens AI web application (index.html)./api/v1/symptomsGETReturns the sorted symptom vocabulary loaded from disease_metadata.joblib./api/v1/ocr/imagePOSTDecodes uploaded/camera image in memory (io.BytesIO) and runs EasyOCR (+ optional TrOCR)./api/v1/ocr/parsePOSTFilters stop-words, extracts dosage strength, maps synonyms, and matches SQLite records./api/v1/predict/diseasePOSTRuns 100-class XGBoost prediction, Top-6 TreeSHAP attributions, and Top-5 drug lookup./api/v1/safety/dosagePOSTComputes adult, pediatric weight/BSA, and geriatric Cockcroft-Gault safe dosage ceilings./api/v1/safety/ddiPOSTScreens pairwise DDIs, duplicate classes, allergy cross-reactivity, and safety monographs.📊 Experimental Benchmarks100-Class Disease Classifier ComparisonClassifierTop-1 AccuracyTop-3 AccuracyExplainabilityStatusNaive Bayes74.50%89.10%Log-OddsBaselineDecision Tree78.20%91.40%Path RulesBaselineRandom Forest83.60%95.80%TreeSHAPBaselineXGBoost (PharmaLens AI)87.17%98.13%Exact TreeSHAPDeployedOCR Recognition Lift (EasyOCR → + Synonym & RapidFuzz Normalization)Capture ConditionRaw EasyOCR+ Synonym & RapidFuzzGainPrinted Pharmacy Labels91.5%98.2%+6.7%Tablet Blister Packs84.0%94.8%+10.8%Low-Light Mobile Captures74.5%90.6%+16.1%Semi-Legible Handwritten Scripts66.0%85.4%+19.4%⚡ Quick Start & Deployment1. Clone Repository (with Git LFS)git lfs install[m
+[32m+[m[32mgit clone https://github.com/nagavarunsandeep/PharmaLens-AI.git[m
+[32m+[m[32mcd PharmaLens-AI[m
+[32m+[m[32m2. Install Dependenciespython -m venv venv2[m
+[32m+[m[32m# Windows PowerShell:[m
+[32m+[m[32m.\venv2\Scripts\Activate.ps1[m
+[32m+[m[32mpip install -r requirements.txt[m
+[32m+[m[32m3. Run Locally or Deploy via NPM Shortcuts# Run local FastAPI + Uvicorn server (http://127.0.0.1:8000)[m
+[32m+[m[32mnpm run live[m
+[32m+[m
+[32m+[m[32m# Commit and push updates to GitHub[m
+[32m+[m[32mnpm run git[m
+[32m+[m
+[32m+[m[32m# Deploy directly to Hugging Face Spaces (HTTPS)[m
+[32m+[m[32mnpm run face[m
+[32m+[m[32mProduction Engineering HighlightsPrivacy-by-Design: Prescription images are processed strictly in volatile RAM (io.BytesIO) and are never written to server disk.SHAP Multi-Class base_score Patch: Custom JSON normalizer in main.py resolves XGBoost stringified multi-class base_score arrays for seamless TreeSHAP loading.ZeroGPU DataLoader Patch: Startup wrapper in app.py enforces pin_memory=False so EasyOCR executes cleanly on CPU inside Hugging Face containers.📂 Repository StructurePharmaLens_Training/[m
+[32m+[m[32m├── app.py                     # Hugging Face Spaces entrypoint (port 7860 + ZeroGPU patch)[m
+[32m+[m[32m├── main.py                    # FastAPI REST backend, OCR parser, XGBoost & TreeSHAP engine[m
+[32m+[m[32m├── index.html                 # Flutter Material 3 responsive 5-tab clinical web suite[m
+[32m+[m[32m├── package.json               # NPM workflow shortcuts (live, git, face)[m
+[32m+[m[32m├── requirements.txt           # Python dependencies[m
+[32m+[m[32m├── Dockerfile                 # Container build specification for HF Spaces[m
+[32m+[m[32m├── artifacts/                 # Git LFS tracked ML & KB assets[m
+[32m+[m[32m│   ├── pharmalens_kb.db       # Embedded SQLite clinical knowledge base[m
+[32m+[m[32m│   ├── xgb_disease_model.json # Trained 100-class XGBoost classifier[m
+[32m+[m[32m│   └── disease_metadata.joblib# Feature vocabulary & label encoder[m
+[32m+[m[32m└── 01_extract_data.py ... 06_evaluate_metrics.py  # Data, KB, training & evaluation scripts[m
+[32m+[m[32m👥 Team & Academic CreditsDeveloped as a Final-Year B.Tech Project at Mohan Babu University, Tirupati, Andhra Pradesh, IndiaDepartment of Computer Science and Engineering (Artificial Intelligence & Machine Learning) — Batch #04 – B8RoleNameRoll Number / DesignationEmailProject GuideMr. M. ChiranjeeviAssistant Professor, Dept. of CSE (AI & ML)mallarapu.chiranjeevi@gmail.comProgram HeadDr. P. DhanalakshmiProfessor & Head, Dept. of CSE (AI & ML)—Team Member 1Penmatsa Sri Saranya23102A010609srisaranya.p3345@gmail.comTeam Member 2Ragolu Madhu23102A010615ragolu111@gmail.comTeam Member 3Talapanti Naga Varun Sandeep23102A010575nagavarunsandeep@gmail.comTeam Member 4Challa Santhosh23102A010569santhosh637325@gmail.com[m
