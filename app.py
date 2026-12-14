@@ -2,6 +2,19 @@
 
 os.environ.setdefault("EASYOCR_MODULE_PATH", "/tmp/.EasyOCR")
 
+# Must be imported BEFORE torch or any CUDA-touching library on ZeroGPU
+try:
+    import spaces
+
+    @spaces.GPU(duration=60)
+    def _zerogpu_ocr_hook():
+        return True
+except ImportError:
+    spaces = None
+
+    def _zerogpu_ocr_hook():
+        return True
+
 try:
     import torch.utils.data
 
@@ -15,20 +28,21 @@ try:
 except ImportError:
     pass
 
-try:
-    import spaces
-
-    @spaces.GPU(duration=60)
-    def _zerogpu_ocr_hook():
-        return True
-except ImportError:
-    def _zerogpu_ocr_hook():
-        return True
-
 import uvicorn
 from main import app
 
 if __name__ == "__main__":
+    # Custom Uvicorn/FastAPI apps bypass Gradio Blocks.launch(), which normally
+    # triggers spaces.zero.startup() to report @spaces.GPU functions to ZeroGPU.
+    if spaces is not None:
+        try:
+            from spaces import zero as _spaces_zero
+
+            if hasattr(_spaces_zero, "startup"):
+                _spaces_zero.startup()
+        except Exception as err:
+            print(f"[PharmaLens] ZeroGPU startup hook skipped: {err}", flush=True)
+
     uvicorn.run(
         app,
         host="0.0.0.0",
