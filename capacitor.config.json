@@ -1,0 +1,18 @@
+{
+  "appId": "com.mbu.pharmalens",
+  "appName": "PharmaLens AI",
+  "webDir": "www",
+  "server": {
+    "url": "https://nagavarunsandeep-pharmalens-ai.hf.space",
+    "cleartext": false,
+    "allowNavigation": [
+      "nagavarunsandeep-pharmalens-ai.hf.space",
+      "*.hf.space"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  }
+}

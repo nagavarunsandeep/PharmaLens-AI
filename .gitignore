@@ -7,3 +7,7 @@ PharmaLens.zip
 .vscode/
 
 PharmaLens-AI/
+
+node_modules/
+android/
+www/
