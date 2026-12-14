@@ -1,4 +1,14 @@
-# PharmaLens AI — Explainable Clinical Decision-Support Suite
+---
+title: PharmaLens AI
+emoji: 🩺
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
+# PharmaLens AI — Explainable Clinical Decision-Support 
 
 [![Live Demo](https://img.shields.io/badge/Live%20App-Hugging%20Face%20Spaces-yellow?style=for-the-badge&logo=huggingface)](https://nagavarunsandeep-pharmalens-ai.hf.space)
 [![Backend](https://img.shields.io/badge/Backend-FastAPI%20%2B%20Uvicorn-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
