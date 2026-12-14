@@ -4,7 +4,7 @@ os.environ.setdefault("EASYOCR_MODULE_PATH", "/tmp/.EasyOCR")
 
 # Must be imported BEFORE torch or any CUDA-touching library on ZeroGPU
 try:
-    import spaces
+    import spaces  # type: ignore
 
     @spaces.GPU(duration=60)
     def _zerogpu_ocr_hook():
@@ -36,7 +36,7 @@ if __name__ == "__main__":
     # triggers spaces.zero.startup() to report @spaces.GPU functions to ZeroGPU.
     if spaces is not None:
         try:
-            from spaces import zero as _spaces_zero
+            from spaces import zero as _spaces_zero  # type: ignore
 
             if hasattr(_spaces_zero, "startup"):
                 _spaces_zero.startup()
