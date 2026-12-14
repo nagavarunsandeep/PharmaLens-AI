@@ -8,15 +8,31 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 import shap
-from PIL import Image
-from fastapi import FastAPI, File, UploadFile
+from PIL import Image, ImageOps, UnidentifiedImageError
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from rapidfuzz import process, fuzz
+
+os.environ.setdefault("EASYOCR_MODULE_PATH", "/tmp/.EasyOCR")
+
+try:
+    import torch.utils.data
+
+    _orig_dataloader_init = torch.utils.data.DataLoader.__init__
+
+    def _cpu_dataloader_init(self, *args, **kwargs):
+        kwargs["pin_memory"] = False
+        return _orig_dataloader_init(self, *args, **kwargs)
+
+    torch.utils.data.DataLoader.__init__ = _cpu_dataloader_init
+except ImportError:
+    pass
+
 import easyocr
 
-app = FastAPI(title="PharmaLens API", version="2.3")
+app = FastAPI(title="PharmaLens API", version="2.4")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -68,9 +84,14 @@ TROCR_DIR = "artifacts/trocr_prescription"
 trocr_processor = None
 trocr_model = None
 if os.path.isdir(TROCR_DIR):
-    from transformers import TrOCRProcessor, VisionEncoderDecoderModel
-    trocr_processor = TrOCRProcessor.from_pretrained(TROCR_DIR)
-    trocr_model = VisionEncoderDecoderModel.from_pretrained(TROCR_DIR)
+    try:
+        from transformers import TrOCRProcessor, VisionEncoderDecoderModel
+
+        trocr_processor = TrOCRProcessor.from_pretrained(TROCR_DIR)
+        trocr_model = VisionEncoderDecoderModel.from_pretrained(TROCR_DIR)
+    except Exception:
+        trocr_processor = None
+        trocr_model = None
 
 # 4. Load SQLite Knowledge Base
 DB_PATH = "artifacts/pharmalens_kb.db"
@@ -81,7 +102,7 @@ with sqlite3.connect(DB_PATH) as conn:
     GEN_ROWS = conn.execute(
         'SELECT "Generic Name", "Drug Class", "Indications", "Side Effects", "Contraindications" FROM generic_drugs'
     ).fetchall()
-    SE_DRUGS = [r[0] for r in conn.execute('SELECT "drug_name" FROM drugs_side_effects').fetchall()]
+    SE_DRUGS = [r[0] for r in conn.execute('SELECT "drug_name" FROM drugs_side_effects').fetchall() if r[0]]
 
 ALL_MED_NAMES = [r[0] for r in MED_ROWS if r[0]]
 ALL_GEN_NAMES = [r[0] for r in GEN_ROWS if r[0]]
@@ -101,19 +122,68 @@ SYNONYMS = {
 }
 
 DRUG_MAX_MG = {
-    "atorvastatin": 80.0, "rosuvastatin": 40.0, "paracetamol": 4000.0,
-    "acetaminophen": 4000.0, "amoxicillin": 3000.0, "amoxycillin": 3000.0,
-    "metformin": 2550.0, "ibuprofen": 3200.0, "azithromycin": 500.0,
-    "cetirizine": 10.0, "pantoprazole": 80.0, "omeprazole": 40.0,
-    "amlodipine": 10.0, "losartan": 100.0, "aspirin": 4000.0,
+    "atorvastatin": 80.0,
+    "rosuvastatin": 40.0,
+    "paracetamol": 4000.0,
+    "acetaminophen": 4000.0,
+    "amoxicillin": 3000.0,
+    "amoxycillin": 3000.0,
+    "metformin": 2550.0,
+    "ibuprofen": 3200.0,
+    "diclofenac": 150.0,
+    "aceclofenac": 200.0,
+    "azithromycin": 500.0,
+    "ciprofloxacin": 1500.0,
+    "cefixime": 400.0,
+    "cetirizine": 10.0,
+    "levocetirizine": 5.0,
+    "pantoprazole": 80.0,
+    "omeprazole": 40.0,
+    "rabeprazole": 40.0,
+    "amlodipine": 10.0,
+    "telmisartan": 80.0,
+    "losartan": 100.0,
+    "metoprolol": 200.0,
+    "atenolol": 100.0,
+    "clopidogrel": 75.0,
+    "warfarin": 10.0,
+    "aspirin": 4000.0,
+    "glimepiride": 8.0,
+    "montelukast": 10.0,
+    "ondansetron": 24.0,
+    "domperidone": 30.0,
+    "betahistine": 48.0,
+    "salbutamol": 32.0,
+    "albuterol": 32.0,
+    "doxofylline": 1200.0,
+    "prochlorperazine": 40.0,
+    "furosemide": 600.0,
+    "prednisolone": 60.0,
+    "dexamethasone": 16.0,
+    "levothyroxine": 0.3,
+    "clarithromycin": 1000.0,
+    "sildenafil": 100.0,
+    "nitroglycerin": 13.0,
+    "metronidazole": 2400.0,
 }
 
 MAJOR_DDIS = [
     ({"warfarin", "aspirin"}, "T4 (Red - Major)", "Severe GI and intracranial bleeding risk."),
+    ({"warfarin", "ibuprofen"}, "T4 (Red - Major)", "High risk of major GI hemorrhage and elevated INR."),
+    ({"warfarin", "diclofenac"}, "T4 (Red - Major)", "Severe bleeding risk from gastric mucosal injury and anticoagulation."),
+    ({"warfarin", "clopidogrel"}, "T4 (Red - Major)", "Major bleeding risk; requires strict specialist supervision and INR monitoring."),
     ({"metformin", "ibuprofen"}, "T4 (Red - Major)", "Increased risk of lactic acidosis and acute kidney injury."),
+    ({"metformin", "diclofenac"}, "T4 (Red - Major)", "Increased risk of acute kidney injury and Metformin-associated lactic acidosis."),
     ({"amoxicillin", "penicillin"}, "T4 (Red - Cross-Reactivity)", "Beta-lactam allergy cross-reactivity / duplicate class."),
     ({"atorvastatin", "clarithromycin"}, "T4 (Red - Major)", "Increased risk of rhabdomyolysis (muscle toxicity)."),
     ({"sildenafil", "nitroglycerin"}, "T4 (Red - Contraindicated)", "Life-threatening drop in blood pressure."),
+    ({"ondansetron", "domperidone"}, "T4 (Red - Major)", "Additive QT interval prolongation risking torsades de pointes arrhythmia."),
+    ({"omeprazole", "clopidogrel"}, "T4 (Red - Major)", "Omeprazole blocks CYP2C19 activation of Clopidogrel; consider Pantoprazole."),
+    ({"ondansetron", "azithromycin"}, "T3 (Amber - Moderate)", "Additive QT interval prolongation; monitor ECG in cardiac patients."),
+    ({"losartan", "ibuprofen"}, "T3 (Amber - Moderate)", "NSAID blunts blood pressure control and stresses renal function."),
+    ({"telmisartan", "ibuprofen"}, "T3 (Amber - Moderate)", "NSAID reduces antihypertensive efficacy and stresses renal function."),
+    ({"amlodipine", "clarithromycin"}, "T3 (Amber - Moderate)", "CYP3A4 inhibition increases Amlodipine levels, risking hypotension."),
+    ({"ciprofloxacin", "doxofylline"}, "T3 (Amber - Moderate)", "Ciprofloxacin slows methylxanthine clearance, increasing tachycardia risk."),
 ]
 
 STOP_WORDS = {
@@ -122,9 +192,21 @@ STOP_WORDS = {
     "store", "cool", "place", "keep", "reach", "children", "india", "pharma",
 }
 
+MAX_UPLOAD_BYTES = 12 * 1024 * 1024  # 12 MB
+MAX_OCR_DIMENSION = 1800
+
 
 class OCRRequest(BaseModel):
-    raw_text: str
+    raw_text: str | None = None
+    text: str | None = None
+
+    @model_validator(mode="after")
+    def _ensure_text(self):
+        if not self.raw_text and self.text is not None:
+            self.raw_text = self.text
+        if self.raw_text is None:
+            self.raw_text = ""
+        return self
 
 
 class SymptomRequest(BaseModel):
@@ -149,7 +231,19 @@ class DDIRequest(BaseModel):
 
 @app.get("/")
 def serve_ui():
+    if not os.path.exists("index.html"):
+        raise HTTPException(status_code=404, detail="index.html not found")
     return FileResponse("index.html")
+
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "ok",
+        "version": "2.4",
+        "trocr_loaded": trocr_model is not None,
+        "shap_loaded": explainer is not None,
+    }
 
 
 @app.get("/api/v1/symptoms")
@@ -171,11 +265,23 @@ def find_composition_match(token_lower: str, detected_mg: float | None):
 
 
 @app.post("/api/v1/ocr/image")
-async def ocr_image(file: UploadFile = File(...)):
-    img_bytes = await file.read()
-    pil_img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-    np_img = np.array(pil_img)
+def ocr_image(file: UploadFile = File(...)):
+    img_bytes = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(img_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Image exceeds 12 MB upload limit.")
+    if not img_bytes:
+        raise HTTPException(status_code=400, detail="Empty file uploaded.")
 
+    try:
+        pil_img = Image.open(io.BytesIO(img_bytes))
+        pil_img = ImageOps.exif_transpose(pil_img).convert("RGB")
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(status_code=400, detail="Unsupported or corrupted image file.")
+
+    if max(pil_img.size) > MAX_OCR_DIMENSION:
+        pil_img.thumbnail((MAX_OCR_DIMENSION, MAX_OCR_DIMENSION), Image.Resampling.LANCZOS)
+
+    np_img = np.array(pil_img)
     results = ocr_reader.readtext(np_img)
     lines = []
 
@@ -197,23 +303,26 @@ async def ocr_image(file: UploadFile = File(...)):
     combined_text = " ".join(lines)
     parsed = parse_ocr(OCRRequest(raw_text=combined_text))
     parsed["ocr_lines"] = lines
+    parsed["raw_text"] = combined_text
     parsed["engine"] = "EasyOCR + Fine-Tuned TrOCR" if trocr_model else "EasyOCR (Server)"
     return parsed
 
 
 @app.post("/api/v1/ocr/parse")
 def parse_ocr(req: OCRRequest):
-    raw = req.raw_text.strip()
+    raw = (req.raw_text or "").strip()
     words = re.findall(r"[A-Za-z]{4,}", raw)
     clean_words = [w for w in words if w.lower() not in STOP_WORDS]
 
     if not clean_words:
         return {
             "input": raw,
+            "raw_text": raw,
             "matched_medicine": "Unreadable Text — Please Retake Photo or Type Name",
             "confidence": 0.0,
             "needs_manual_confirmation": True,
             "detected_strength_mg": None,
+            "strength_mg": None,
             "adult_max_mg": 4000.0,
             "details": None,
         }
@@ -274,25 +383,26 @@ def parse_ocr(req: OCRRequest):
                 break
 
             # Fuzzy match individual token against generic_drugs
-            g_match, g_score, g_idx = process.extractOne(term, ALL_GEN_NAMES, scorer=fuzz.ratio)
-            if g_score > best_score and g_score >= 82.0:
-                row = GEN_ROWS[g_idx]
-                best_score = g_score
-                matched_name = f"{row[0]} ({int(detected_mg)}mg)" if detected_mg else row[0]
-                details = {
-                    "name": matched_name,
-                    "composition": f"{row[0]} ({row[1]})",
-                    "uses": row[2],
-                    "side_effects": row[3],
-                    "manufacturer": f"Generic Reference | Contraindications: {row[4]}",
-                }
-                salt_key = row[0].lower()
+            if ALL_GEN_NAMES:
+                g_match, g_score, g_idx = process.extractOne(term, ALL_GEN_NAMES, scorer=fuzz.ratio)
+                if g_score > best_score and g_score >= 82.0:
+                    row = GEN_ROWS[g_idx]
+                    best_score = g_score
+                    matched_name = f"{row[0]} ({int(detected_mg)}mg)" if detected_mg else row[0]
+                    details = {
+                        "name": matched_name,
+                        "composition": f"{row[0]} ({row[1]})",
+                        "uses": row[2],
+                        "side_effects": row[3],
+                        "manufacturer": f"Generic Reference | Contraindications: {row[4]}",
+                    }
+                    salt_key = row[0].lower()
 
         if best_score >= 96.0:
             break
 
     # 2. If no strong generic/composition match yet, check brand names (Medicine Name) per token & full query
-    if best_score < 85.0:
+    if best_score < 85.0 and ALL_MED_NAMES:
         clean_query = " ".join(clean_words)
         candidates = [clean_query] + [w for w in clean_words if len(w) >= 5]
         for cand in candidates:
@@ -302,8 +412,11 @@ def parse_ocr(req: OCRRequest):
                 best_score = m_score
                 matched_name = row[0]
                 details = {
-                    "name": row[0], "composition": row[1], "uses": row[2],
-                    "side_effects": row[3], "manufacturer": row[4],
+                    "name": row[0],
+                    "composition": row[1],
+                    "uses": row[2],
+                    "side_effects": row[3],
+                    "manufacturer": row[4],
                 }
                 salt_key = (row[1] or row[0]).lower()
                 if detected_mg is None and row[1]:
@@ -317,14 +430,21 @@ def parse_ocr(req: OCRRequest):
             adult_max = v
             break
 
+    final_details = details if best_score >= 65.0 else None
     return {
         "input": raw,
+        "raw_text": raw,
         "matched_medicine": matched_name if best_score >= 65.0 else "Low Confidence — Please Confirm Name",
         "confidence": round(best_score, 1),
         "needs_manual_confirmation": best_score < 82.0,
         "detected_strength_mg": detected_mg,
+        "strength_mg": detected_mg,
         "adult_max_mg": adult_max,
-        "details": details if best_score >= 65.0 else None,
+        "composition": final_details["composition"] if final_details else None,
+        "uses": final_details["uses"] if final_details else None,
+        "side_effects": final_details["side_effects"] if final_details else None,
+        "manufacturer": final_details["manufacturer"] if final_details else None,
+        "details": final_details,
     }
 
 
@@ -365,13 +485,13 @@ def predict_disease(req: SymptomRequest):
         drugs = conn.execute(
             'SELECT drugName, round(avg_rating, 2), reviews FROM condition_top_drugs '
             'WHERE lower(condition) LIKE ? ORDER BY score DESC LIMIT 5',
-            (f"%{top_disease.lower()}%",)
+            (f"%{top_disease.lower()}%",),
         ).fetchall()
 
     return {
         "top_predictions": predictions,
         "shap_explanation": explanation,
-        "recommended_drugs": [{"drug": d[0], "avg_rating": d[1], "reviews": d[2]} for d in drugs]
+        "recommended_drugs": [{"drug": d[0], "avg_rating": d[1], "reviews": d[2]} for d in drugs],
     }
 
 
@@ -382,7 +502,7 @@ def verify_dosage(req: DosageRequest):
 
     if req.age < 18:
         safe_max = min(req.pediatric_mg_per_kg * req.weight_kg, req.adult_max_mg)
-    elif req.age >= 65 and req.serum_creatinine:
+    elif req.age >= 65 and req.serum_creatinine and req.serum_creatinine > 0:
         kappa = 0.85 if req.sex.lower() == "female" else 1.0
         crcl = ((140 - req.age) * req.weight_kg * kappa) / (72.0 * req.serum_creatinine)
         if req.renal_fraction_fe > 0.3:
@@ -406,7 +526,7 @@ def verify_dosage(req: DosageRequest):
         "overdose_ratio": round(ratio, 2),
         "crcl_ml_min": round(crcl, 1) if crcl else None,
         "alert_tier": tier,
-        "toxicity_guidance": side_effects
+        "toxicity_guidance": side_effects,
     }
 
 
@@ -418,40 +538,61 @@ def check_ddi(req: DDIRequest):
 
     for pair, tier, msg in MAJOR_DDIS:
         if all(any(p in d for d in drugs_lower) for p in pair):
-            alerts.append({"tier": tier, "type": "Drug-Drug Interaction", "detail": f"{' + '.join(pair).title()}: {msg}"})
+            alerts.append({
+                "tier": tier,
+                "type": "Drug-Drug Interaction",
+                "detail": f"{' + '.join(sorted(pair)).title()}: {msg}",
+            })
 
     for d in drugs_lower:
         for a in allergies_lower:
             if a in d or (a == "penicillin" and "amox" in d):
-                alerts.append({"tier": "T4 (Red - Allergy)", "type": "Cross-Reactivity", "detail": f"'{d.title()}' conflicts with recorded allergy '{a.title()}'."})
+                alerts.append({
+                    "tier": "T4 (Red - Allergy)",
+                    "type": "Cross-Reactivity",
+                    "detail": f"'{d.title()}' conflicts with recorded allergy '{a.title()}'.",
+                })
 
     profiles = []
     with sqlite3.connect(DB_PATH) as conn:
         for d in req.drugs:
-            if not d.strip():
+            if not d.strip() or not SE_DRUGS:
                 continue
             m, sc, _ = process.extractOne(d, SE_DRUGS, scorer=fuzz.token_sort_ratio)
             if sc >= 75.0:
                 row = conn.execute(
                     'SELECT drug_name, rx_otc, pregnancy_category, alcohol, side_effects '
                     'FROM drugs_side_effects WHERE drug_name = ?',
-                    (m,)
+                    (m,),
                 ).fetchone()
                 if row:
                     profiles.append({
-                        "drug": row[0], "rx_otc": row[1], "pregnancy": row[2],
-                        "alcohol_warning": row[3], "side_effects": (row[4] or "")[:240]
+                        "drug": row[0],
+                        "rx_otc": row[1],
+                        "pregnancy": row[2],
+                        "alcohol_warning": row[3],
+                        "side_effects": (row[4] or "")[:240],
                     })
 
     if not alerts:
-        alerts.append({"tier": "T1 (Green - Verified)", "type": "No Major Conflict", "detail": "No major DDI or allergy cross-reactivity detected among entered drugs."})
+        alerts.append({
+            "tier": "T1 (Green - Verified)",
+            "type": "No Major Conflict",
+            "detail": "No major DDI or allergy cross-reactivity detected among entered drugs.",
+        })
 
     return {"alerts": alerts, "drug_safety_profiles": profiles}
 
+
 @app.get("/logo.png", include_in_schema=False)
 async def get_logo():
+    if not os.path.exists("logo.png"):
+        raise HTTPException(status_code=404, detail="logo.png not found")
     return FileResponse("logo.png", media_type="image/png")
+
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def get_favicon():
+    if not os.path.exists("favicon.ico"):
+        raise HTTPException(status_code=404, detail="favicon.ico not found")
     return FileResponse("favicon.ico", media_type="image/x-icon")

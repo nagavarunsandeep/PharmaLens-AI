@@ -1,63 +1,59 @@
-﻿import joblib
-import numpy as np
+﻿import os
+import joblib
 import pandas as pd
 import xgboost as xgb
+from sklearn.metrics import accuracy_score
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
-from sklearn.metrics import accuracy_score, f1_score, top_k_accuracy_score
 
-# 1. Load & deduplicate
-df = pd.read_csv("data/Diseases_and_Symptoms_dataset.csv").drop_duplicates()
+os.makedirs("artifacts", exist_ok=True)
 
-# 2. Keep classes with at least 10 samples for stronger generalization
-counts = df["diseases"].value_counts()
-df = df[df["diseases"].isin(counts[counts >= 10].index)]
 
-X = df.drop(columns=["diseases"]).astype(np.float32)
-le = LabelEncoder()
-y = le.fit_transform(df["diseases"])
+def train_disease_model():
+    df = pd.read_csv("extracted_data/Diseases_and_Symptoms_dataset.csv")
+    df.columns = [c.strip() for c in df.columns]
 
-# 3. Stratified 85/15 split for more training signal per disease
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.15, random_state=42, stratify=y
-)
+    # Filter diseases with >= 100 samples for high-confidence clinical classes
+    counts = df["diseases"].value_counts()
+    valid_diseases = counts[counts >= 100].index
+    df = df[df["diseases"].isin(valid_diseases)].copy()
 
-# 4. Tuned XGBoost Classifier
-model = xgb.XGBClassifier(
-    n_estimators=600,
-    max_depth=8,
-    learning_rate=0.06,
-    min_child_weight=1,
-    subsample=0.85,
-    colsample_bytree=0.85,
-    reg_alpha=0.1,
-    reg_lambda=1.0,
-    tree_method="hist",
-    eval_metric="mlogloss",
-    early_stopping_rounds=25,
-    random_state=42,
-    n_jobs=-1,
-)
+    X = df.drop(columns=["diseases"]).astype("float32")
+    le = LabelEncoder()
+    y = le.fit_transform(df["diseases"])
 
-model.fit(
-    X_train, y_train,
-    eval_set=[(X_test, y_test)],
-    verbose=50
-)
+    print(f"Training on {len(df)} samples, {X.shape[1]} symptoms, {len(le.classes_)} diseases...")
 
-# 5. Evaluate on unseen holdout test set
-y_pred = model.predict(X_test)
-y_prob = model.predict_proba(X_test)
+    # Clean 70% train / 15% validation (early stopping) / 15% holdout test split (prevents test leakage)
+    X_train_full, X_test, y_train_full, y_test = train_test_split(
+        X, y, test_size=0.15, random_state=42, stratify=y
+    )
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_train_full, y_train_full, test_size=0.1765, random_state=42, stratify=y_train_full
+    )
 
-print(f"\n--- Tuned Holdout Test Metrics ({len(le.classes_)} diseases) ---")
-print(f"Top-1 Accuracy : {accuracy_score(y_test, y_pred)*100:.2f}%")
-print(f"Top-3 Accuracy : {top_k_accuracy_score(y_test, y_prob, k=3)*100:.2f}%")
-print(f"Macro F1-Score : {f1_score(y_test, y_pred, average='macro')*100:.2f}%")
+    model = xgb.XGBClassifier(
+        n_estimators=150,
+        max_depth=6,
+        learning_rate=0.1,
+        objective="multi:softprob",
+        num_class=len(le.classes_),
+        tree_method="hist",
+        eval_metric="mlogloss",
+        early_stopping_rounds=15,
+        random_state=42,
+        n_jobs=-1,
+    )
+    model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=25)
 
-# 6. Save updated artifacts
-model.save_model("artifacts/xgb_disease_model.json")
-joblib.dump(
-    {"label_encoder": le, "feature_names": list(X.columns)},
-    "artifacts/disease_metadata.joblib"
-)
-print("Updated artifacts saved!")
+    preds = model.predict(X_test)
+    acc = accuracy_score(y_test, preds)
+    print(f"Disease Holdout Test Accuracy: {acc * 100:.2f}%")
+
+    model.save_model("artifacts/xgb_disease_model.json")
+    joblib.dump({"label_encoder": le, "feature_names": list(X.columns)}, "artifacts/disease_metadata.joblib")
+    print("Model & metadata saved to artifacts/!")
+
+
+if __name__ == "__main__":
+    train_disease_model()

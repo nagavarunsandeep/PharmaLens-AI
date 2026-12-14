@@ -1,11 +1,11 @@
-﻿import os
+﻿import inspect
+import os
+import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
-from torch.utils.data import Dataset
-from torchvision import transforms
 from sklearn.model_selection import train_test_split
-import evaluate
+from torch.utils.data import Dataset
 from transformers import (
     TrOCRProcessor,
     VisionEncoderDecoderModel,
@@ -14,120 +14,130 @@ from transformers import (
     default_data_collator,
 )
 
-# ---------------- CONFIGURATION ----------------
-DATA_DIR = "rx_dataset"                      # Folder containing images
-CSV_PATH = "rx_dataset/labels.csv"           # Must have columns: 'image', 'text'
-MODEL_NAME = "microsoft/trocr-base-handwritten"
+# ------------------------------------------------------------------
+# 1. PATHS & HYPERPARAMETERS
+# ------------------------------------------------------------------
+CSV_PATH = "prescription_data/labels.csv"
+IMG_DIR = "prescription_data/images"
+BASE_MODEL = "microsoft/trocr-base-handwritten"
 OUTPUT_DIR = "artifacts/trocr_prescription"
-EPOCHS = 8
-BATCH_SIZE = 16
-LR = 4e-5
-# ------------------------------------------------
 
-os.makedirs(OUTPUT_DIR, exist_ok=True)
-cer_metric = evaluate.load("cer")
-
-# Augmentation pipeline to handle any camera angle, lighting, or font blur
-train_augment = transforms.Compose([
-    transforms.RandomRotation(degrees=4, fill=255),
-    transforms.ColorJitter(brightness=0.25, contrast=0.25),
-    transforms.RandomApply([transforms.GaussianBlur(kernel_size=3)], p=0.2),
-])
 
 class PrescriptionDataset(Dataset):
-    def __init__(self, df, root_dir, processor, augment=False, max_target_length=48):
+    def __init__(self, df: pd.DataFrame, img_dir: str, processor: TrOCRProcessor, max_target_length: int = 32):
         self.df = df.reset_index(drop=True)
-        self.root_dir = root_dir
+        self.img_dir = img_dir
         self.processor = processor
-        self.augment = augment
         self.max_target_length = max_target_length
 
     def __len__(self):
         return len(self.df)
 
-    def __getitem__(self, idx):
-        img_name = str(self.df.loc[idx, "image"])
-        text = str(self.df.loc[idx, "text"]).strip()
-
-        img_path = os.path.join(self.root_dir, img_name)
+    def __getitem__(self, idx: int):
+        row = self.df.iloc[idx]
+        img_path = os.path.join(self.img_dir, str(row["filename"]))
         image = Image.open(img_path).convert("RGB")
-        if self.augment:
-            image = train_augment(image)
+        pixel_values = self.processor(image, return_tensors="pt").pixel_values.squeeze(0)
 
-        pixel_values = self.processor(image, return_tensors="pt").pixel_values.squeeze()
         labels = self.processor.tokenizer(
-            text,
+            str(row["label"]),
             padding="max_length",
             max_length=self.max_target_length,
             truncation=True,
         ).input_ids
-        # Ignore padding tokens in loss calculation
+        # Ignore PAD tokens in CrossEntropyLoss
         labels = [lbl if lbl != self.processor.tokenizer.pad_token_id else -100 for lbl in labels]
+        return {"pixel_values": pixel_values, "labels": torch.tensor(labels, dtype=torch.long)}
 
-        return {"pixel_values": pixel_values, "labels": torch.tensor(labels)}
+
+def compute_cer(pred_str: str, ref_str: str) -> float:
+    """Character Error Rate via Levenshtein distance."""
+    m, n = len(ref_str), len(pred_str)
+    if m == 0:
+        return 0.0 if n == 0 else 1.0
+    dp = list(range(n + 1))
+    for i in range(1, m + 1):
+        prev, dp[0] = dp[0], i
+        for j in range(1, n + 1):
+            cost = 0 if ref_str[i - 1] == pred_str[j - 1] else 1
+            cur = min(dp[j] + 1, dp[j - 1] + 1, prev + cost)
+            prev, dp[j] = dp[j], cur
+    return dp[n] / m
+
 
 def main():
-    df = pd.read_csv(CSV_PATH).dropna(subset=["image", "text"])
+    if not os.path.exists(CSV_PATH):
+        raise FileNotFoundError(
+            f"{CSV_PATH} not found. Place prescription word crops in '{IMG_DIR}' and labels in '{CSV_PATH}'."
+        )
+
+    df = pd.read_csv(CSV_PATH).dropna(subset=["filename", "label"])
     train_df, val_df = train_test_split(df, test_size=0.15, random_state=42)
 
-    processor = TrOCRProcessor.from_pretrained(MODEL_NAME)
-    model = VisionEncoderDecoderModel.from_pretrained(MODEL_NAME)
+    print(f"Loading {BASE_MODEL} (Train: {len(train_df)}, Val: {len(val_df)})...")
+    processor = TrOCRProcessor.from_pretrained(BASE_MODEL)
+    model = VisionEncoderDecoderModel.from_pretrained(BASE_MODEL)
 
-    # Required decoder config for TrOCR
+    # Required TrOCR decoder token configuration
     model.config.decoder_start_token_id = processor.tokenizer.cls_token_id
     model.config.pad_token_id = processor.tokenizer.pad_token_id
     model.config.vocab_size = model.config.decoder.vocab_size
-    model.config.eos_token_id = processor.tokenizer.sep_token_id
-    model.config.max_length = 48
-    model.config.num_beams = 4
+    model.generation_config.eos_token_id = processor.tokenizer.sep_token_id
+    model.generation_config.max_length = 32
+    model.generation_config.early_stopping = True
+    model.generation_config.no_repeat_ngram_size = 3
+    model.generation_config.length_penalty = 2.0
+    model.generation_config.num_beams = 4
 
-    train_ds = PrescriptionDataset(train_df, DATA_DIR, processor, augment=True)
-    val_ds = PrescriptionDataset(val_df, DATA_DIR, processor, augment=False)
+    train_ds = PrescriptionDataset(train_df, IMG_DIR, processor)
+    val_ds = PrescriptionDataset(val_df, IMG_DIR, processor)
 
     def compute_metrics(pred):
-        labels_ids = pred.label_ids
-        pred_ids = pred.predictions
-        pred_str = processor.batch_decode(pred_ids, skip_special_tokens=True)
-        labels_ids[labels_ids == -100] = processor.tokenizer.pad_token_id
-        label_str = processor.batch_decode(labels_ids, skip_special_tokens=True)
-        cer = cer_metric.compute(predictions=pred_str, references=label_str)
-        exact = sum(p.strip().lower() == l.strip().lower() for p, l in zip(pred_str, label_str)) / len(label_str)
-        return {"cer": round(cer, 4), "exact_acc": round(exact * 100, 2)}
+        label_ids = np.where(pred.label_ids == -100, processor.tokenizer.pad_token_id, pred.label_ids)
+        pred_str = processor.batch_decode(pred.predictions, skip_special_tokens=True)
+        label_str = processor.batch_decode(label_ids, skip_special_tokens=True)
+        cers = [compute_cer(p.strip().lower(), r.strip().lower()) for p, r in zip(pred_str, label_str)]
+        return {"cer": round(float(np.mean(cers)), 4)}
 
     training_args = Seq2SeqTrainingArguments(
-        output_dir=OUTPUT_DIR,
         predict_with_generate=True,
         eval_strategy="epoch",
         save_strategy="epoch",
-        per_device_train_batch_size=BATCH_SIZE,
-        per_device_eval_batch_size=BATCH_SIZE,
-        learning_rate=LR,
-        num_train_epochs=EPOCHS,
+        per_device_train_batch_size=8,
+        per_device_eval_batch_size=8,
         fp16=torch.cuda.is_available(),
+        learning_rate=4e-5,
+        num_train_epochs=8,
+        logging_steps=20,
+        save_total_limit=2,
         load_best_model_at_end=True,
         metric_for_best_model="cer",
         greater_is_better=False,
-        logging_steps=25,
-        save_total_limit=2,
+        output_dir=OUTPUT_DIR,
+        report_to="none",
     )
 
-    trainer = Seq2SeqTrainer(
-        model=model,
-        tokenizer=processor.feature_extractor,
-        args=training_args,
-        compute_metrics=compute_metrics,
-        train_dataset=train_ds,
-        eval_dataset=val_ds,
-        data_collator=default_data_collator,
-    )
+    trainer_kwargs = {
+        "model": model,
+        "args": training_args,
+        "compute_metrics": compute_metrics,
+        "train_dataset": train_ds,
+        "eval_dataset": val_ds,
+        "data_collator": default_data_collator,
+    }
+    if "processing_class" in inspect.signature(Seq2SeqTrainer.__init__).parameters:
+        trainer_kwargs["processing_class"] = processor.feature_extractor
+    else:
+        trainer_kwargs["tokenizer"] = processor.feature_extractor
 
-    print("Starting TrOCR fine-tuning...")
+    trainer = Seq2SeqTrainer(**trainer_kwargs)
     trainer.train()
 
-    # Save final model & processor for FastAPI
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     model.save_pretrained(OUTPUT_DIR)
     processor.save_pretrained(OUTPUT_DIR)
-    print(f"Saved fine-tuned prescription OCR model to: {OUTPUT_DIR}")
+    print(f"Fine-tuned TrOCR prescription model saved to {OUTPUT_DIR}")
+
 
 if __name__ == "__main__":
     main()
