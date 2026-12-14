@@ -447,3 +447,11 @@ def check_ddi(req: DDIRequest):
         alerts.append({"tier": "T1 (Green - Verified)", "type": "No Major Conflict", "detail": "No major DDI or allergy cross-reactivity detected among entered drugs."})
 
     return {"alerts": alerts, "drug_safety_profiles": profiles}
+
+@app.get("/logo.png", include_in_schema=False)
+async def get_logo():
+    return FileResponse("logo.png", media_type="image/png")
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def get_favicon():
+    return FileResponse("favicon.ico", media_type="image/x-icon")

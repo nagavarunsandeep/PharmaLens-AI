@@ -11,3 +11,7 @@ PharmaLens-AI/
 node_modules/
 android/
 www/
+
+assets/
+Gemini_Generated_Image_*.png
+apply_icon.py
