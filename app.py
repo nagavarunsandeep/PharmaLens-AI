@@ -1,4 +1,5 @@
 ﻿import os
+
 os.environ.setdefault("EASYOCR_MODULE_PATH", "/tmp/.EasyOCR")
 
 try:
@@ -13,6 +14,16 @@ try:
     torch.utils.data.DataLoader.__init__ = _cpu_dataloader_init
 except ImportError:
     pass
+
+try:
+    import spaces
+
+    @spaces.GPU(duration=60)
+    def _zerogpu_ocr_hook():
+        return True
+except ImportError:
+    def _zerogpu_ocr_hook():
+        return True
 
 import uvicorn
 from main import app
