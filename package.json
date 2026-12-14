@@ -5,7 +5,9 @@
     "live": ".\\venv2\\Scripts\\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload",
     "metrices": ".\\venv2\\Scripts\\python.exe 06_evaluate_metrics.py",
     "git": "git add . && (git commit -m \"Update PharmaLens AI\" || echo No new changes) && git push origin main",
-    "face": "git add . && (git commit -m \"Deploy PharmaLens AI to Hugging Face\" || echo No new changes) && git push hf main --force"
+    "face": "git add . && (git commit -m \"Deploy PharmaLens AI to Hugging Face\" || echo No new changes) && git push hf main --force",
+    "android": "npx cap sync android && set \"JAVA_HOME=C:\\Program Files\\Android\\Android Studio\\jbr\" && cd android && gradlew.bat assembleDebug && copy /Y app\\build\\outputs\\apk\\debug\\app-debug.apk \"%USERPROFILE%\\Downloads\\PharmaLens-AI.apk\" && (adb install -r \"%USERPROFILE%\\Downloads\\PharmaLens-AI.apk\" || echo APK saved to Downloads; no ADB device connected)",
+    "all": "npm run git && npm run face && npm run android"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
