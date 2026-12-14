@@ -85,7 +85,7 @@ trocr_processor = None
 trocr_model = None
 if os.path.isdir(TROCR_DIR):
     try:
-        from transformers import TrOCRProcessor, VisionEncoderDecoderModel
+        from transformers import TrOCRProcessor, VisionEncoderDecoderModel  # type: ignore
 
         trocr_processor = TrOCRProcessor.from_pretrained(TROCR_DIR)
         trocr_model = VisionEncoderDecoderModel.from_pretrained(TROCR_DIR)
