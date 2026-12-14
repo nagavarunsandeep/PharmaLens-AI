@@ -172,10 +172,10 @@ PharmaLens_Training/
 Developed as a Final-Year B.Tech Project at **Mohan Babu University, Tirupati, Andhra Pradesh, India**  
 **Department of Computer Science and Engineering (Artificial Intelligence & Machine Learning)** — *Batch #04 – B8*
 
-| Role | Name | Roll Number / Designation | Email |
+| Role | Name | Roll Number | Email |
 | :--- | :--- | :--- | :--- |
-| **Project Guide** | Mr. M. Chiranjeevi | Assistant Professor, Dept. of CSE (AI & ML) | mallarapu.chiranjeevi@gmail.com |
 | **Program Head** | Dr. P. Dhanalakshmi | Professor & Head, Dept. of CSE (AI & ML) | — |
+| **Project Guide** | Mr. M. Chiranjeevi | Assistant Professor, Dept. of CSE (AI & ML) | mallarapu.chiranjeevi@gmail.com |
 | **Team Member 1** | Penmatsa Sri Saranya | 23102A010609 | srisaranya.p3345@gmail.com |
 | **Team Member 2** | Ragolu Madhu | 23102A010615 | ragolu111@gmail.com |
 | **Team Member 3** | Talapanti Naga Varun Sandeep | 23102A010575 | nagavarunsandeep@gmail.com |
