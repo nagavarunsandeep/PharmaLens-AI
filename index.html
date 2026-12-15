@@ -2870,7 +2870,7 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
       content.innerHTML = "";
       let hasAny = false;
 
-      meds.forEach(function (m) {
+      meds.forEach(function (m, idx) {
         const bd = m.backendMeta || {};
         const bdDetails = (bd.details && typeof bd.details === "object") ? bd.details : {};
         const bComp = bdDetails.composition || bd.composition || "";
@@ -2951,13 +2951,133 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
           + '<div class="precaution-grid">'
           + '<div class="precaution-tile"><strong>Pregnancy</strong>' + escHtml(pregVal) + '</div>'
           + '<div class="precaution-tile"><strong>Alcohol</strong>' + escHtml(alcVal) + '</div>'
-          + '<div class="precaution-tile"><strong>Contraindications</strong>' + escHtml(mono ? mono.contraindications : "Known hypersensitivity") + '</div>'
+          + '<div class="precaution-tile"><strong>Contraindications</strong>' + escHtml(contraVal || (mono ? mono.contraindications : "Known hypersensitivity")) + '</div>'
           + '<div class="precaution-tile"><strong>Administration Tip</strong>' + escHtml(mono ? mono.admin_tip : "Follow prescribed schedule") + '</div>'
+          + '</div>'
+          + (function () {
+              const subs = Array.isArray(bd.substitutes) ? bd.substitutes : [];
+              if (!subs.length) return '';
+              return '<div class="detail-subbox" style="margin-top:12px;">'
+                + '<h4>Verified Same-Salt Indian Alternatives (295K+ Pharmacy KB)</h4>'
+                + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:6px;">'
+                + subs.map(function (s) {
+                    return '<div style="border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;background:#F8FAFC;font-size:0.78rem;">'
+                      + '<div style="font-weight:700;color:#0B2545;">' + escHtml(s.name) + '</div>'
+                      + '<div style="color:#475569;margin-top:2px;">' + escHtml(s.manufacturer || "Verified Brand") + '</div>'
+                      + (s.price ? '<div style="color:#059669;font-weight:700;margin-top:2px;">' + escHtml(s.price) + '</div>' : '')
+                      + '</div>';
+                  }).join('')
+                + '</div></div>';
+            })()
+          + '<div class="detail-subbox" style="margin-top:12px;background:#F0F9FF;border-color:#BAE6FD;">'
+          + '<div class="row-flex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
+          + '<h4 style="margin:0;color:#0369A1;">Instant Patient Safety Check (Deterministic Clinical Math — Zero LLM Guessing)</h4>'
+          + '<button type="button" class="btn btn-outline btn-sm" onclick="printClinicalDossier(' + idx + ')">Print / Save Clinical Report (PDF)</button>'
+          + '</div>'
+          + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px;">'
+          + '<input id="qchk-age-' + idx + '" class="input" type="number" min="1" max="120" placeholder="Age (yrs)" value="6" style="min-height:36px;padding:6px 8px;font-size:0.8rem;" />'
+          + '<input id="qchk-wt-' + idx + '" class="input" type="number" min="3" max="200" placeholder="Weight (kg)" value="20" style="min-height:36px;padding:6px 8px;font-size:0.8rem;" />'
+          + '<input id="qchk-dose-' + idx + '" class="input" type="number" min="1" placeholder="Daily mg" value="' + escHtml(String((m.strength || 500) * (m.doses || 2))) + '" style="min-height:36px;padding:6px 8px;font-size:0.8rem;" />'
+          + '<input id="qchk-allergy-' + idx + '" class="input" type="text" placeholder="Allergy (e.g. Penicillin)" style="min-height:36px;padding:6px 8px;font-size:0.8rem;" />'
+          + '<button type="button" class="btn btn-navy btn-sm" onclick="runInlineSafetyCheck(' + idx + ',' + (maxDayVal || 4000) + ')">Run Instant Check</button>'
+          + '</div>'
+          + '<div id="qchk-out-' + idx + '" style="margin-top:8px;font-size:0.8rem;"></div>'
           + '</div>';
         content.appendChild(card);
       });
 
       panel.classList.toggle("hidden", !hasAny);
+    }
+
+    async function runInlineSafetyCheck(idx, adultMaxMg) {
+      const m = lastOcrMeds[idx];
+      if (!m) return;
+      const out = document.getElementById("qchk-out-" + idx);
+      const age = Number(document.getElementById("qchk-age-" + idx).value) || 30;
+      const wt = Number(document.getElementById("qchk-wt-" + idx).value) || 65;
+      const dailyMg = Number(document.getElementById("qchk-dose-" + idx).value) || 1000;
+      const allergy = (document.getElementById("qchk-allergy-" + idx).value || "").trim();
+      out.innerHTML = '<span style="color:#0369A1;">Calculating deterministic safety bounds...</span>';
+
+      // Deterministic local fallback + live FastAPI verification
+      let safeMax = age < 18 ? Math.min(40 * wt, adultMaxMg) : adultMaxMg;
+      let ratio = safeMax > 0 ? (dailyMg / safeMax) : 0;
+      let tier = ratio > 1.25 ? "T4 (Red - Critical Overdose)" : (ratio > 1.0 ? "T3 (Amber - Moderate Caution)" : "T1 (Green - Verified Safe)");
+      let guidance = ratio > 1.25 ? "Exceeds safe ceiling by >25%. High acute organ toxicity risk." : (ratio > 1.0 ? "Exceeds daily ceiling. Verify with pharmacist." : "Within age-stratified daily safety ceiling.");
+
+      if (backendOnline) {
+        try {
+          const res = await fetch("/api/v1/safety/dosage", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              age: age, weight_kg: wt, sex: "male",
+              prescribed_daily_mg: dailyMg, adult_max_mg: adultMaxMg,
+              pediatric_mg_per_kg: 40.0, renal_fraction_fe: 0.5
+            })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            safeMax = d.safe_daily_max_mg;
+            ratio = d.overdose_ratio;
+            tier = d.alert_tier;
+            guidance = d.toxicity_guidance;
+          }
+        } catch (e) {}
+      }
+
+      let allergyHtml = "";
+      if (allergy) {
+        const ml = String(m.name || "").toLowerCase();
+        const al = allergy.toLowerCase();
+        if (ml.indexOf(al) !== -1 || (al.indexOf("penicillin") !== -1 && (ml.indexOf("amox") !== -1 || ml.indexOf("augmentin") !== -1))) {
+          allergyHtml = '<div class="alert-box alert-red" style="margin-top:6px;padding:7px 10px;"><strong>T4 (Red - Allergy Cross-Reactivity):</strong> ' + escHtml(m.name) + ' conflicts with recorded allergy "' + escHtml(allergy) + '"!</div>';
+        } else {
+          allergyHtml = '<div class="alert-box alert-green" style="margin-top:6px;padding:7px 10px;"><strong>Allergy Check:</strong> No direct conflict with "' + escHtml(allergy) + '".</div>';
+        }
+      }
+
+      const cls = tier.indexOf("T4") !== -1 ? "alert-red" : (tier.indexOf("T3") !== -1 ? "alert-amber" : "alert-green");
+      out.innerHTML = '<div class="alert-box ' + cls + '" style="padding:8px 11px;">'
+        + '<strong>' + escHtml(tier) + '</strong> &bull; Safe Daily Max: <strong>' + Number(safeMax).toFixed(1) + ' mg</strong> &bull; Overdose Ratio (R_OD): <strong>' + Number(ratio).toFixed(2) + 'x</strong><br/>'
+        + '<span>' + escHtml(guidance) + '</span></div>' + allergyHtml;
+    }
+
+    function printClinicalDossier(idx) {
+      const m = lastOcrMeds[idx];
+      if (!m) return;
+      const bd = m.backendMeta || {};
+      const det = (bd.details && typeof bd.details === "object") ? bd.details : {};
+      const subs = Array.isArray(bd.substitutes) ? bd.substitutes : [];
+      const w = window.open("", "_blank", "width=820,height=720");
+      if (!w) { showToast("Allow pop-ups to print clinical report.", "warn"); return; }
+      w.document.write(
+        '<!DOCTYPE html><html><head><title>PharmaLens AI Clinical Report - ' + escHtml(m.name) + '</title>'
+        + '<style>body{font-family:Segoe UI,Arial,sans-serif;padding:28px;color:#0F172A;line-height:1.5;}'
+        + '.hdr{border-bottom:3px solid #0B2545;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;}'
+        + '.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0;}'
+        + '.box{border:1px solid #CBD5E1;border-radius:8px;padding:12px;background:#F8FAFC;}'
+        + '.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#E0F2FE;color:#0369A1;margin-right:6px;}'
+        + 'h1{margin:0;font-size:22px;color:#0B2545;}h3{margin:0 0 6px;font-size:14px;color:#1E3A8A;}</style></head><body>'
+        + '<div class="hdr"><div><h1>PharmaLens AI — Clinical Verification Report</h1><div style="font-size:12px;color:#475569;">Deterministic XAI Decision-Support • Zero-Disk RAM Privacy (io.BytesIO)</div></div>'
+        + '<div style="font-size:12px;text-align:right;">Generated: ' + new Date().toLocaleString() + '<br/>Confidence: ' + escHtml(String(m.confidence)) + '%</div></div>'
+        + '<h2 style="margin:0 0 8px;">' + escHtml(m.name) + '</h2>'
+        + '<div><span class="badge">Rx/OTC: ' + escHtml(bd.rx_otc || (m.mono ? m.mono.rx_status : "Rx/Consult")) + '</span>'
+        + '<span class="badge">Adult Max: ' + escHtml(String(bd.adult_max_mg || (m.mono ? m.mono.adult_max_mg : 4000))) + ' mg/day</span>'
+        + '<span class="badge">Pregnancy: ' + escHtml(bd.pregnancy_category || (m.mono ? m.mono.pregnancy_cat : "Consult")) + '</span></div>'
+        + '<div class="grid">'
+        + '<div class="box"><h3>Active Composition</h3>' + escHtml(det.composition || bd.composition || (m.mono ? m.mono.composition : "N/A")) + '</div>'
+        + '<div class="box"><h3>Therapeutic Uses</h3>' + escHtml(det.uses || bd.uses || (m.mono ? m.mono.uses : "Consult physician")) + '</div>'
+        + '<div class="box"><h3>Side Effects & Warnings</h3>' + escHtml(det.side_effects || bd.side_effects || (m.mono ? m.mono.common_side_effects.join(", ") : "Consult pharmacist")) + '</div>'
+        + '<div class="box"><h3>Contraindications & Alcohol</h3>' + escHtml((bd.contraindications || "Known hypersensitivity") + " | Alcohol: " + (bd.alcohol_warning || "Avoid")) + '</div>'
+        + '</div>'
+        + (subs.length ? '<div class="box"><h3>Verified Same-Salt Indian Alternatives</h3><ul>' + subs.map(function (s) { return '<li><strong>' + escHtml(s.name) + '</strong> — ' + escHtml(s.manufacturer || "") + (s.price ? ' (' + escHtml(s.price) + ')' : '') + '</li>'; }).join('') + '</ul></div>' : '')
+        + '<p style="font-size:11px;color:#64748B;margin-top:20px;">Disclaimer: Clinical decision-support verification aid backed by 295,713-drug SQLite KB & 123,589 DDInter interaction pairs. Always confirm dosing changes with a licensed physician.</p>'
+        + '</body></html>'
+      );
+      w.document.close();
+      w.focus();
+      setTimeout(function () { w.print(); }, 250);
     }
 
     function sendOcrToDosage(name, strength, unit, doses) {

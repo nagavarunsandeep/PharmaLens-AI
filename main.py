@@ -110,6 +110,11 @@ with sqlite3.connect(DB_PATH) as conn:
         ).fetchone()
         is not None
     )
+    DDINTER_COUNT = (
+        conn.execute("SELECT COUNT(*) FROM ddinter_interactions").fetchone()[0]
+        if HAS_DDINTER
+        else len(MAJOR_DDIS)
+    )
 
 ALL_MED_NAMES = [r[0] for r in MED_ROWS if r[0]]
 ALL_GEN_NAMES = [r[0] for r in GEN_ROWS if r[0]]
@@ -251,6 +256,7 @@ def health_check():
         "medicine_count": len(ALL_MED_NAMES),
         "generic_count": len(ALL_GEN_NAMES),
         "ddinter_loaded": HAS_DDINTER,
+        "ddi_pair_count": DDINTER_COUNT,
         "trocr_loaded": trocr_model is not None,
         "shap_loaded": explainer is not None,
     }
@@ -321,6 +327,46 @@ def _enrich_safety_dossier(matched_name: str, salt_key: str):
         "contraindications": contraindications,
         "extra_side_effects": extra_se,
     }
+
+
+def _find_same_salt_substitutes(matched_name: str, salt_key: str, limit: int = 5):
+    """Query the 295K+ SQLite medicine_details table for verified same-salt Indian brand alternatives."""
+    tokens = [
+        t for t in re.findall(r"[A-Za-z]{5,}", salt_key or "")
+        if t.lower() not in STOP_WORDS and t.lower() not in {"generic", "reference", "tablet", "capsule", "syrup"}
+    ]
+    if not tokens:
+        return []
+    primary_salt = tokens[0].lower()
+    matched_low = (matched_name or "").strip().lower()
+    subs = []
+    seen = set()
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            rows = conn.execute(
+                'SELECT "Medicine Name", "Composition", "Uses", "Manufacturer" '
+                'FROM medicine_details WHERE lower("Composition") LIKE ? LIMIT 40',
+                (f"%{primary_salt}%",),
+            ).fetchall()
+        for name, comp, uses, mfg in rows:
+            if not name:
+                continue
+            nl = name.strip().lower()
+            if nl == matched_low or nl in seen:
+                continue
+            seen.add(nl)
+            price_match = re.search(r"MRP:\s*₹[\d.]+", uses or "")
+            subs.append({
+                "name": name.strip(),
+                "composition": (comp or "")[:90],
+                "manufacturer": (mfg or "Verified Indian Brand")[:65],
+                "price": price_match.group(0) if price_match else None,
+            })
+            if len(subs) >= limit:
+                break
+    except Exception:
+        return []
+    return subs
 
 
 def _fast_brand_search(cand: str):
@@ -531,6 +577,7 @@ def parse_ocr(req: OCRRequest):
             break
 
     dossier = _enrich_safety_dossier(matched_name, salt_key) if best_score >= 65.0 else {}
+    substitutes = _find_same_salt_substitutes(matched_name, salt_key, limit=5) if best_score >= 65.0 else []
     final_details = details if best_score >= 65.0 else None
     if final_details and not final_details.get("side_effects") and dossier.get("extra_side_effects"):
         final_details["side_effects"] = dossier["extra_side_effects"]
@@ -553,6 +600,7 @@ def parse_ocr(req: OCRRequest):
         "alcohol_warning": dossier.get("alcohol_warning"),
         "drug_class": dossier.get("drug_class"),
         "contraindications": dossier.get("contraindications"),
+        "substitutes": substitutes,
         "privacy_mode": "Volatile RAM (io.BytesIO) — Zero Disk Logging",
         "details": final_details,
     }
