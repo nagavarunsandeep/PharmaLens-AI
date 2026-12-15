@@ -492,6 +492,7 @@ RX_HANDWRITING_ALIASES = {
     "candiforce": "itraconazole", "shelcal": "calcium", "cipcal": "calcium",
     "limcee": "vitamin c", "becosules": "vitamin b complex", "neurobion": "vitamin b12",
     "folvite": "folic acid", "orofer": "iron", "liv52": "herbal", "udiliv": "ursodeoxycholic acid",
+    "belladonna": "belladonna", "amphogel": "aluminium hydroxide", "amphojel": "aluminium hydroxide",
 }
 
 RX_FREQ_PATTERNS = [
@@ -512,8 +513,20 @@ RX_LINE_NOISE = {
     "after", "before", "food", "meal", "meals", "water", "days", "day", "weeks",
     "week", "month", "months", "morning", "night", "daily", "for", "with", "take",
     "continue", "stop", "stat", "sos", "bid", "tid", "qid", "tds", "od", "bd", "hs",
-    "ip", "bp", "usp", "mrp", "batch", "exp", "mfg", "ltd", "pvt", "pharma", "india",
+    "ip", "bp", "usp", "mrp", "batch", "exp", "mfg", "mfgr", "ltd", "pvt", "pharma", "india",
+    "phone", "nunbar", "number", "address", "full", "under", "give", "facility", "edition",
+    "used", "filled", "rank", "degree", "lot", "form", "never", "forgotten", "neverforgotten",
+    "solution", "signa", "inscription", "superscription", "subscription", "prescription",
+    "wyeth", "frost", "john", "jack", "doe", "usn", "usnr", "lcdr", "dod", "qsad", "sig",
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 }
+
+RX_BOILERPLATE_RE = re.compile(
+    r"\b(full\s+name|phone\s+num|phone\s+nun|address|medical\s+facility|dod\s+prescription|"
+    r"lot\s*no|exp\s*date|filled\s*by|signature|rank\s+and\s+degree|edition\s+of|may\s+be\s+used|"
+    r"superscription|subscription|patient\s+name|clinic\s+address|date\s*:|r\s+number|s/n\s+)\b",
+    re.IGNORECASE,
+)
 
 
 def _handwriting_skeleton(token: str) -> str:
@@ -866,8 +879,16 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
         clean_query = " ".join(clean_words)
         candidates = [clean_query] + [w for w in clean_words if len(w) >= 4]
         for cand in candidates:
+            if len(re.sub(r"[^a-z]", "", cand.lower())) < 5:
+                continue
             row, m_score = _fast_brand_search(cand)
-            if row and m_score > best_score:
+            if row and m_score >= 82.0:
+                c_len = len(re.sub(r"[^a-z]", "", cand.lower()))
+                r_first = re.sub(r"[^a-z]", "", (row[0] or "").split()[0].lower())
+                len_ratio = min(c_len, len(r_first)) / max(1, max(c_len, len(r_first)))
+                if len_ratio < 0.58:
+                    continue
+            if row and m_score >= 82.0 and m_score > best_score:
                 best_score = min(96.5, m_score + (4.0 if handwriting_mode and m_score >= 78.0 else 0.0))
                 matched_name = row[0]
                 details = {
@@ -924,11 +945,26 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
 
 
 def _parse_prescription_lines(lines: list[str], handwriting_mode: bool = True):
-    """Extract multiple prescribed medicines line-by-line and auto-check pairwise DDIs."""
+    """Extract multiple prescribed medicines line-by-line (skipping form headers/footers) and auto-check pairwise DDIs."""
+    # Isolate Rx body zone if Rx / Inscription header or MFGR / LOT NO footer is present
+    start_idx = 0
+    end_idx = len(lines)
+    for i, ln in enumerate(lines):
+        if re.search(r"\b(inscription|superscription|rx)\b", ln, re.IGNORECASE):
+            start_idx = i + 1
+            break
+    for i in range(start_idx, len(lines)):
+        if re.search(r"\b(mfgr|lot\s*no|exp\s*date|filled\s*by|signature|edition\s+of)\b", lines[i], re.IGNORECASE):
+            end_idx = i
+            break
+    candidate_lines = lines[start_idx:end_idx] if start_idx < end_idx else lines
+
     extracted = []
     seen_keys = set()
-    for ln in lines:
+    for ln in candidate_lines:
         if not ln or len(ln.strip()) < 3:
+            continue
+        if RX_BOILERPLATE_RE.search(ln):
             continue
         hit = _match_single_medicine_text(ln, handwriting_mode=handwriting_mode)
         if hit and hit["confidence"] >= 74.0:
