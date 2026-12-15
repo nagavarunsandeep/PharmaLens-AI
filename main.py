@@ -92,7 +92,9 @@ if TROCR_SOURCE:
 
         trocr_processor = TrOCRProcessor.from_pretrained(TROCR_SOURCE)
         trocr_model = VisionEncoderDecoderModel.from_pretrained(TROCR_SOURCE)
-    except Exception:
+        print(f"[TrOCR] Loaded successfully from {TROCR_SOURCE}")
+    except Exception as exc:
+        print(f"[TrOCR] Failed to load from {TROCR_SOURCE}: {exc}")
         trocr_processor = None
         trocr_model = None
 
