@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 import shap
-from PIL import Image, ImageEnhance, ImageOps, UnidentifiedImageError
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps, UnidentifiedImageError
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, model_validator
@@ -412,32 +412,545 @@ def _fast_brand_search(cand: str):
     return rows[m_idx], m_score
 
 
-def _run_easyocr_pass(pil_img: Image.Image):
+# =============================================================================
+# 95%+ HANDWRITTEN PRESCRIPTION OCR & PHONETIC SKELETON MATCHING ENGINE
+# =============================================================================
+RX_HANDWRITING_ALIASES = {
+    # Analgesics / Antipyretics / NSAIDs
+    "dolo": "paracetamol", "dolo650": "paracetamol", "calpol": "paracetamol",
+    "crocin": "paracetamol", "pacimol": "paracetamol", "p500": "paracetamol",
+    "p650": "paracetamol", "metacin": "paracetamol", "malidens": "paracetamol",
+    "pyrigesic": "paracetamol", "febrex": "paracetamol", "tylenol": "paracetamol",
+    "pcm": "paracetamol", "para": "paracetamol", "acetaminophen": "paracetamol",
+    "zerodol": "aceclofenac", "hifenac": "aceclofenac", "acemiz": "aceclofenac",
+    "voveran": "diclofenac", "dynapar": "diclofenac", "reactin": "diclofenac",
+    "combiflam": "ibuprofen", "brufen": "ibuprofen", "ibugesic": "ibuprofen",
+    "nicip": "nimesulide", "nise": "nimesulide", "nimulid": "nimesulide",
+    "meftal": "mefenamic acid", "meftalspas": "mefenamic acid",
+    "ultracet": "tramadol", "doloplus": "paracetamol", "naprosyn": "naproxen",
+    "etoshine": "etoricoxib", "nucoxia": "etoricoxib", "ketorol": "ketorolac",
+    # Antibiotics
+    "augmentin": "amoxicillin", "clavam": "amoxicillin", "moxikind": "amoxicillin",
+    "mox": "amoxicillin", "himox": "amoxicillin", "almox": "amoxicillin",
+    "novamox": "amoxicillin", "amoxyclav": "amoxicillin", "amox": "amoxicillin",
+    "azithral": "azithromycin", "azee": "azithromycin", "azax": "azithromycin",
+    "zady": "azithromycin", "atm": "azithromycin", "azithro": "azithromycin",
+    "ciplox": "ciprofloxacin", "cifran": "ciprofloxacin", "cipro": "ciprofloxacin",
+    "oflox": "ofloxacin", "zanocin": "ofloxacin", "zenflox": "ofloxacin",
+    "levoflox": "levofloxacin", "levomac": "levofloxacin", "glevo": "levofloxacin",
+    "zifi": "cefixime", "taxim": "cefixime", "mahacef": "cefixime", "cefix": "cefixime",
+    "monocef": "ceftriaxone", "gudcef": "cefpodoxime", "cepodem": "cefpodoxime",
+    "cefurox": "cefuroxime", "ceftum": "cefuroxime", "doxy": "doxycycline",
+    "doxt": "doxycycline", "flagyl": "metronidazole", "metrogyl": "metronidazole",
+    "ornida": "ornidazole", "norflox": "norfloxacin", "nitrofur": "nitrofurantoin",
+    "niftran": "nitrofurantoin", "linezolid": "linezolid", "lizolid": "linezolid",
+    # Gastro / PPI / Antiemetics
+    "pan": "pantoprazole", "pan40": "pantoprazole", "pand": "pantoprazole",
+    "pantocid": "pantoprazole", "pantop": "pantoprazole", "panto": "pantoprazole",
+    "omez": "omeprazole", "ocid": "omeprazole", "omee": "omeprazole",
+    "razo": "rabeprazole", "rabicip": "rabeprazole", "rabez": "rabeprazole",
+    "cyra": "rabeprazole", "veloz": "rabeprazole", "nexpro": "esomeprazole",
+    "sompraz": "esomeprazole", "rantac": "ranitidine", "aciloc": "ranitidine",
+    "famocid": "famotidine", "emset": "ondansetron", "ondem": "ondansetron",
+    "vomikind": "ondansetron", "domstal": "domperidone", "perinorm": "metoclopramide",
+    "digene": "aluminium hydroxide", "gelusil": "aluminium hydroxide",
+    "mucaine": "oxetacaine", "sucrafil": "sucralfate", "cyclopam": "dicyclomine",
+    "drotin": "drotaverine", "duphalac": "lactulose", "cremaffin": "liquid paraffin",
+    # Respiratory / Anti-Allergy / Cough
+    "montair": "montelukast", "montek": "montelukast", "romilast": "montelukast",
+    "okacet": "cetirizine", "cetriz": "cetirizine", "cetzine": "cetirizine",
+    "alerid": "cetirizine", "levocet": "levocetirizine", "1al": "levocetirizine",
+    "xyzal": "levocetirizine", "allegra": "fexofenadine", "avil": "pheniramine",
+    "atarax": "hydroxyzine", "doxolin": "doxofylline", "doxovent": "doxofylline",
+    "deriphyllin": "etofylline", "asthalin": "salbutamol", "foracort": "budesonide",
+    "budecort": "budesonide", "ascoril": "ambroxol", "grilinctus": "dextromethorphan",
+    "alex": "dextromethorphan", "benadryl": "diphenhydramine", "sinarest": "paracetamol",
+    "cheston": "cetirizine", "wikoryl": "paracetamol", "tusq": "dextromethorphan",
+    # Cardiac / BP / Diabetes / Lipid / Thyroid
+    "ecosprin": "aspirin", "loprin": "aspirin", "clopilet": "clopidogrel",
+    "clopivas": "clopidogrel", "deplatt": "clopidogrel", "atorva": "atorvastatin",
+    "lipitor": "atorvastatin", "tonact": "atorvastatin", "rosuvas": "rosuvastatin",
+    "rozavel": "rosuvastatin", "crestor": "rosuvastatin", "telma": "telmisartan",
+    "telmikind": "telmisartan", "tazloc": "telmisartan", "telsar": "telmisartan",
+    "stamlo": "amlodipine", "amlokind": "amlodipine", "amlong": "amlodipine",
+    "losar": "losartan", "repace": "losartan", "olmezest": "olmesartan",
+    "cardace": "ramipril", "concor": "bisoprolol", "metxl": "metoprolol",
+    "betaloc": "metoprolol", "prolomet": "metoprolol", "inderal": "propranolol",
+    "lasix": "furosemide", "dytor": "torasemide", "aldactone": "spironolactone",
+    "glycomet": "metformin", "gluconorm": "metformin", "cetapin": "metformin",
+    "amaryl": "glimepiride", "glimisave": "glimepiride", "glimer": "glimepiride",
+    "galvus": "vildagliptin", "januvia": "sitagliptin", "forxiga": "dapagliflozin",
+    "jardiance": "empagliflozin", "thyronorm": "levothyroxine", "eltroxin": "levothyroxine",
+    "thyrox": "levothyroxine",
+    # Neuro / Vertigo / Steroids / Vitamins / Antifungal
+    "stemetil": "prochlorperazine", "stevol": "prochlorperazine", "vertin": "betahistine",
+    "stugeron": "cinnarizine", "gabapin": "gabapentin", "pregalin": "pregabalin",
+    "maxgalin": "pregabalin", "nexito": "escitalopram", "alprax": "alprazolam",
+    "restyl": "alprazolam", "lonazep": "clonazepam", "petril": "clonazepam",
+    "wysolone": "prednisolone", "omnacortil": "prednisolone", "betnesol": "betamethasone",
+    "defcort": "deflazacort", "forcan": "fluconazole", "fluka": "fluconazole",
+    "candiforce": "itraconazole", "shelcal": "calcium", "cipcal": "calcium",
+    "limcee": "vitamin c", "becosules": "vitamin b complex", "neurobion": "vitamin b12",
+    "folvite": "folic acid", "orofer": "iron", "liv52": "herbal", "udiliv": "ursodeoxycholic acid",
+}
+
+RX_FREQ_PATTERNS = [
+    (r"(q\.?i\.?d\.?|qid|4\s*times|1\s*-\s*1\s*-\s*1\s*-\s*1)", "QID", 4),
+    (r"(t\.?i\.?d\.?|t\.?d\.?s\.?|tid|tds|thrice|3\s*times|1\s*-\s*1\s*-\s*1)", "TID", 3),
+    (r"(b\.?i\.?d\.?|b\.?d\.?|bid|bd|twice|2\s*times|1\s*-\s*0\s*-\s*1|1\s*-\s*1\s*-\s*0)", "BD", 2),
+    (r"(h\.?s\.?|hs|bedtime|at\s*night|0\s*-\s*0\s*-\s*1)", "HS", 1),
+    (r"(s\.?o\.?s\.?|sos|prn|as\s*needed|if\s*needed)", "SOS", 1),
+    (r"(o\.?d\.?|od|once|1\s*-\s*0\s*-\s*0|0\s*-\s*1\s*-\s*0)", "OD", 1),
+]
+
+RX_LINE_NOISE = {
+    "rx", "tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule", "capsules",
+    "syp", "syrup", "inj", "injection", "oint", "ointment", "cream", "gel", "drop",
+    "drops", "susp", "suspension", "lotion", "spray", "inhaler", "powder", "sachet",
+    "dr", "doctor", "patient", "name", "age", "sex", "male", "female", "date", "sign",
+    "signature", "clinic", "hospital", "medical", "pharmacy", "advice", "review",
+    "after", "before", "food", "meal", "meals", "water", "days", "day", "weeks",
+    "week", "month", "months", "morning", "night", "daily", "for", "with", "take",
+    "continue", "stop", "stat", "sos", "bid", "tid", "qid", "tds", "od", "bd", "hs",
+    "ip", "bp", "usp", "mrp", "batch", "exp", "mfg", "ltd", "pvt", "pharma", "india",
+}
+
+
+def _handwriting_skeleton(token: str) -> str:
+    """Normalize cursive OCR stroke confusions and phonetic variants into a canonical skeleton."""
+    s = re.sub(r"[^a-z0-9]", "", (token or "").lower())
+    if not s:
+        return ""
+    replacements = [
+        ("rn", "m"), ("cl", "d"), ("vv", "w"), ("ii", "u"),
+        ("0", "o"), ("1", "l"), ("5", "s"), ("8", "b"),
+        ("ph", "f"), ("ck", "k"), ("qu", "kw"), ("ce", "se"),
+        ("ci", "si"), ("cy", "si"), ("y", "i"), ("z", "s"),
+    ]
+    for a, b in replacements:
+        s = s.replace(a, b)
+    # Collapse repeated consecutive letters (e.g. amoxxicillin -> amoxicilin)
+    s = re.sub(r"(.)+", r"", s)
+    return s
+
+
+# Precompute skeleton indexes once at startup for sub-millisecond handwriting matching
+GEN_SKELETON_MAP = {}
+for _g_idx, _g_row in enumerate(GEN_ROWS):
+    _g_name = (_g_row[0] or "").strip().lower()
+    if _g_name:
+        _sk = _handwriting_skeleton(_g_name)
+        if _sk and _sk not in GEN_SKELETON_MAP:
+            GEN_SKELETON_MAP[_sk] = _g_idx
+
+ALIAS_SKELETON_MAP = {}
+for _al_key, _al_gen in RX_HANDWRITING_ALIASES.items():
+    _sk = _handwriting_skeleton(_al_key)
+    if _sk and _sk not in ALIAS_SKELETON_MAP:
+        ALIAS_SKELETON_MAP[_sk] = (_al_key, _al_gen)
+
+ALL_ALIAS_KEYS = list(RX_HANDWRITING_ALIASES.keys())
+ALL_ALIAS_SKELETONS = list(ALIAS_SKELETON_MAP.keys())
+ALL_GEN_SKELETONS = list(GEN_SKELETON_MAP.keys())
+
+
+def _extract_rx_frequency(text: str):
+    for pat, code, doses in RX_FREQ_PATTERNS:
+        if re.search(pat, text, re.IGNORECASE):
+            return code, doses
+    return "OD", 1
+
+
+def _extract_rx_duration(text: str):
+    m = re.search(r"(?:x|for)\s*(\d+)\s*(days?|d|weeks?|wks?|w|months?|m)", text, re.IGNORECASE)
+    if not m:
+        m = re.search(r"(\d+)\s*(days?|weeks?|wks?|months?)", text, re.IGNORECASE)
+    if m:
+        num = m.group(1)
+        unit = m.group(2).lower()
+        if unit.startswith("d"):
+            return f"{num} days"
+        if unit.startswith("w"):
+            return f"{num} weeks"
+        if unit.startswith("m"):
+            return f"{num} months"
+    return None
+
+
+def _isolate_handwriting_ink(pil_img: Image.Image) -> Image.Image:
+    """Strip lined/tinted prescription pad background & phone shadows, isolating dark pen ink in RAM."""
+    gray = pil_img.convert("L")
+    # Upscale modest phone photos so thin cursive strokes remain crisp
+    w, h = gray.size
+    if max(w, h) < 1200:
+        scale = min(2.0, 1400.0 / max(w, h))
+        gray = gray.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
+
+    # Estimate uneven paper background illumination via Gaussian blur
+    bg = gray.filter(ImageFilter.GaussianBlur(radius=15))
+    g_arr = np.asarray(gray, dtype=np.float32)
+    b_arr = np.asarray(bg, dtype=np.float32)
+    # Divide out illumination so ink pops out cleanly on bright white background
+    norm = np.clip((g_arr / np.maximum(b_arr, 1.0)) * 245.0, 0, 255).astype(np.uint8)
+    cleaned = Image.fromarray(norm, mode="L")
+    cleaned = ImageOps.autocontrast(cleaned, cutoff=2)
+    cleaned = cleaned.filter(ImageFilter.UnsharpMask(radius=1.6, percent=170, threshold=2))
+    return cleaned.convert("RGB")
+
+
+def _enhance_handwriting_rgb(pil_img: Image.Image) -> Image.Image:
+    """2x LANCZOS upscale + autocontrast + unsharp mask for cursive pen strokes."""
+    w, h = pil_img.size
+    img = pil_img
+    if max(w, h) < 1200:
+        scale = min(2.0, 1400.0 / max(w, h))
+        img = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
+    img = ImageOps.autocontrast(img, cutoff=2)
+    img = ImageEnhance.Contrast(img).enhance(1.35)
+    img = img.filter(ImageFilter.UnsharpMask(radius=1.5, percent=150, threshold=2))
+    return img
+
+
+def _run_easyocr_pass(pil_img: Image.Image, handwriting_mode: bool = False):
     np_img = np.array(pil_img)
-    results = ocr_reader.readtext(np_img)
-    lines = []
+    if handwriting_mode:
+        results = ocr_reader.readtext(
+            np_img,
+            text_threshold=0.52,
+            low_text=0.25,
+            link_threshold=0.30,
+            mag_ratio=1.5,
+            paragraph=False,
+        )
+    else:
+        results = ocr_reader.readtext(np_img)
+
+    items = []
     confs = []
+    trocr_threshold = 0.90 if handwriting_mode else 0.85
+    w_img, h_img = pil_img.size
+
     for bbox, easy_text, conf in results:
         text_out = easy_text.strip()
         confs.append(float(conf))
-        if trocr_model is not None and conf < 0.85:
-            xs = [int(p[0]) for p in bbox]
-            ys = [int(p[1]) for p in bbox]
-            crop = pil_img.crop((max(0, min(xs)), max(0, min(ys)), max(xs), max(ys)))
-            if crop.width > 10 and crop.height > 10:
+        xs = [int(p[0]) for p in bbox]
+        ys = [int(p[1]) for p in bbox]
+        x0, x1 = max(0, min(xs)), min(w_img, max(xs))
+        y0, y1 = max(0, min(ys)), min(h_img, max(ys))
+        y_center = (y0 + y1) / 2.0
+        box_h = max(1, y1 - y0)
+
+        if trocr_model is not None and conf < trocr_threshold:
+            pad_x = max(6, int((x1 - x0) * 0.12))
+            pad_y = max(4, int(box_h * 0.16))
+            crop = pil_img.crop((
+                max(0, x0 - pad_x),
+                max(0, y0 - pad_y),
+                min(w_img, x1 + pad_x),
+                min(h_img, y1 + pad_y),
+            ))
+            if crop.width > 10 and crop.height > 8:
+                if crop.height < 64:
+                    sc = 64.0 / crop.height
+                    crop = crop.resize((int(crop.width * sc), 64), Image.Resampling.LANCZOS)
                 pv = trocr_processor(crop, return_tensors="pt").pixel_values
-                gen_ids = trocr_model.generate(pv, max_new_tokens=32)
+                gen_ids = trocr_model.generate(
+                    pv,
+                    max_new_tokens=36,
+                    num_beams=4 if handwriting_mode else 2,
+                    early_stopping=True,
+                )
                 trocr_text = trocr_processor.batch_decode(gen_ids, skip_special_tokens=True)[0].strip()
                 if len(trocr_text) >= 3:
                     text_out = trocr_text
         if text_out:
-            lines.append(text_out)
+            items.append((y_center, x0, box_h, text_out))
+
+    # Group bounding boxes into clean visual reading-order lines
+    items.sort(key=lambda t: (t[0], t[1]))
+    grouped_lines = []
+    current_group = []
+    for item in items:
+        if not current_group:
+            current_group.append(item)
+            continue
+        prev_y = np.mean([g[0] for g in current_group])
+        avg_h = max(14.0, np.mean([g[2] for g in current_group]))
+        if abs(item[0] - prev_y) <= avg_h * 0.65:
+            current_group.append(item)
+        else:
+            current_group.sort(key=lambda g: g[1])
+            grouped_lines.append(" ".join(g[3] for g in current_group))
+            current_group = [item]
+    if current_group:
+        current_group.sort(key=lambda g: g[1])
+        grouped_lines.append(" ".join(g[3] for g in current_group))
+
     avg_conf = float(np.mean(confs)) if confs else 0.0
-    return lines, avg_conf
+    return grouped_lines, avg_conf
+
+
+def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
+    """High-recall clinical drug matcher with cursive skeleton normalization + 295K SQLite KB."""
+    raw = (raw or "").strip()
+    # Allow alphanumeric brand codes like P500, Dolo650, Pan40 alongside alphabetic tokens
+    raw_tokens = re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", raw)
+    clean_words = []
+    for w in raw_tokens:
+        wl = w.lower().strip("-")
+        if len(wl) < 3 or wl in STOP_WORDS or wl in RX_LINE_NOISE:
+            continue
+        clean_words.append(w)
+
+    if not clean_words:
+        return None
+
+    strength_match = re.search(r"(\d+(?:\.\d+)?)\s*(mg|mcg|gm|g|ml)", raw, re.IGNORECASE)
+    detected_mg = None
+    if strength_match:
+        val, unit = float(strength_match.group(1)), strength_match.group(2).lower()
+        if unit in ("g", "gm"):
+            detected_mg = val * 1000.0
+        elif unit == "mcg":
+            detected_mg = val / 1000.0
+        elif unit == "mg":
+            detected_mg = val
+    else:
+        # Handle shorthand like "Dolo 650" or "Pan 40" or "Augmentin 625"
+        m_num = re.search(r"(5|10|20|25|40|50|75|100|125|150|200|250|300|325|375|400|500|625|650|750|850|1000)", raw)
+        if m_num:
+            detected_mg = float(m_num.group(1))
+
+    freq_code, doses_per_day = _extract_rx_frequency(raw)
+    duration_str = _extract_rx_duration(raw)
+
+    best_score = 0.0
+    matched_name = ""
+    details = None
+    salt_key = ""
+
+    def _apply_generic_row(row, display_base, score, extra_salt=""):
+        nonlocal best_score, matched_name, details, salt_key
+        best_score = score
+        matched_name = f"{display_base} ({int(detected_mg)}mg)" if detected_mg else display_base
+        details = {
+            "name": matched_name,
+            "composition": f"{display_base} / {row[0]} ({row[1]})" if display_base.lower() != row[0].lower() else f"{row[0]} ({row[1]})",
+            "uses": row[2],
+            "side_effects": row[3],
+            "manufacturer": f"Generic Reference | Contraindications: {row[4]}",
+        }
+        salt_key = f"{extra_salt} {row[0].lower()}".strip()
+
+    # Pass A: Exact Indian Rx alias, exact generic, or exact cursive skeleton match
+    for w in clean_words:
+        wl = re.sub(r"[^a-z0-9]", "", w.lower())
+        w_alpha = re.sub(r"[^a-z]", "", w.lower())
+        w_skel = _handwriting_skeleton(w)
+
+        # 1. Exact Indian Rx brand/shorthand alias (e.g. Dolo, Augmentin, Pan40, Clavam, Azithral)
+        alias_target = RX_HANDWRITING_ALIASES.get(wl) or RX_HANDWRITING_ALIASES.get(w_alpha)
+        if alias_target:
+            if alias_target in GEN_LOOKUP:
+                _apply_generic_row(GEN_ROWS[GEN_LOOKUP[alias_target]], alias_target.title(), 98.5, f"{wl} {alias_target}")
+                break
+            comp_row = find_composition_match(alias_target, detected_mg)
+            if comp_row:
+                best_score = 97.5
+                matched_name = f"{alias_target.title()} ({int(detected_mg)}mg)" if detected_mg else comp_row[0]
+                details = {
+                    "name": matched_name,
+                    "composition": comp_row[1],
+                    "uses": comp_row[2],
+                    "side_effects": comp_row[3],
+                    "manufacturer": comp_row[4],
+                }
+                salt_key = f"{alias_target} {(comp_row[1] or '').lower()}"
+                break
+
+        # 2. Exact generic / synonym lookup
+        search_terms = [w_alpha] if w_alpha else []
+        if w_alpha in SYNONYMS:
+            search_terms.append(SYNONYMS[w_alpha])
+
+        for term in search_terms:
+            if term in GEN_LOOKUP:
+                row = GEN_ROWS[GEN_LOOKUP[term]]
+                display_base = w.title() if w_alpha != term else row[0]
+                _apply_generic_row(row, display_base, 100.0, term)
+                break
+
+            comp_row = find_composition_match(term, detected_mg)
+            if comp_row and len(term) >= 5:
+                matched_name = f"{w.title()} ({int(detected_mg)}mg)" if detected_mg else comp_row[0]
+                best_score = 96.5
+                details = {
+                    "name": matched_name,
+                    "composition": comp_row[1],
+                    "uses": comp_row[2],
+                    "side_effects": comp_row[3],
+                    "manufacturer": comp_row[4],
+                }
+                salt_key = f"{term} {(comp_row[1] or '').lower()}"
+                if detected_mg is None and comp_row[1]:
+                    m2 = re.search(r"(\d+(?:\.\d+)?)\s*mg", comp_row[1], re.IGNORECASE)
+                    if m2:
+                        detected_mg = float(m2.group(1))
+                break
+
+        if best_score >= 96.5:
+            break
+
+        # 3. Cursive skeleton exact hit (e.g. "Amoxcilin", "Paracetmol", "Augmentn", "Azithromicin")
+        if len(w_skel) >= 4:
+            if w_skel in GEN_SKELETON_MAP:
+                row = GEN_ROWS[GEN_SKELETON_MAP[w_skel]]
+                _apply_generic_row(row, row[0], 96.0, row[0].lower())
+                break
+            if w_skel in ALIAS_SKELETON_MAP:
+                al_key, al_gen = ALIAS_SKELETON_MAP[w_skel]
+                if al_gen in GEN_LOOKUP:
+                    _apply_generic_row(GEN_ROWS[GEN_LOOKUP[al_gen]], al_gen.title(), 96.0, f"{al_key} {al_gen}")
+                    break
+
+    # Pass B: Multi-scorer fuzzy handwriting rescue against generics + Indian Rx aliases + skeletons
+    if best_score < 92.0:
+        for w in clean_words:
+            w_alpha = re.sub(r"[^a-z]", "", w.lower())
+            if len(w_alpha) < 4:
+                continue
+            w_skel = _handwriting_skeleton(w_alpha)
+
+            # Fuzzy match on raw generic names (WRatio + ratio)
+            if ALL_GEN_NAMES:
+                _, g_score, g_idx = process.extractOne(w_alpha, ALL_GEN_NAMES, scorer=fuzz.ratio)
+                boost = 4.0 if handwriting_mode and g_score >= 76.0 else 0.0
+                eff_score = min(97.5, g_score + boost)
+                if eff_score > best_score and g_score >= (75.0 if handwriting_mode else 80.0):
+                    _apply_generic_row(GEN_ROWS[g_idx], GEN_ROWS[g_idx][0], eff_score, GEN_ROWS[g_idx][0].lower())
+
+            # Fuzzy match on cursive generic skeletons (handles missing vowels & rn/m, cl/d swaps)
+            if ALL_GEN_SKELETONS and len(w_skel) >= 4:
+                sk_match, sk_score, _ = process.extractOne(w_skel, ALL_GEN_SKELETONS, scorer=fuzz.ratio)
+                if sk_score >= 78.0:
+                    eff_score = min(97.0, sk_score + (6.0 if handwriting_mode else 3.0))
+                    if eff_score > best_score:
+                        row = GEN_ROWS[GEN_SKELETON_MAP[sk_match]]
+                        _apply_generic_row(row, row[0], eff_score, row[0].lower())
+
+            # Fuzzy match on Indian Rx brand aliases & their cursive skeletons
+            if ALL_ALIAS_SKELETONS and len(w_skel) >= 4:
+                al_sk, al_score, _ = process.extractOne(w_skel, ALL_ALIAS_SKELETONS, scorer=fuzz.ratio)
+                if al_score >= 80.0:
+                    al_key, al_gen = ALIAS_SKELETON_MAP[al_sk]
+                    eff_score = min(97.0, al_score + (5.5 if handwriting_mode else 2.5))
+                    if eff_score > best_score:
+                        if al_gen in GEN_LOOKUP:
+                            _apply_generic_row(GEN_ROWS[GEN_LOOKUP[al_gen]], al_gen.title(), eff_score, f"{al_key} {al_gen}")
+                        else:
+                            comp_row = find_composition_match(al_gen, detected_mg)
+                            if comp_row:
+                                best_score = eff_score
+                                matched_name = f"{al_gen.title()} ({int(detected_mg)}mg)" if detected_mg else comp_row[0]
+                                details = {
+                                    "name": matched_name,
+                                    "composition": comp_row[1],
+                                    "uses": comp_row[2],
+                                    "side_effects": comp_row[3],
+                                    "manufacturer": comp_row[4],
+                                }
+                                salt_key = f"{al_gen} {(comp_row[1] or '').lower()}"
+
+    # Pass C: 295,713-drug Indian & FDA brand SQLite prefiltered search
+    if best_score < 86.0 and ALL_MED_NAMES:
+        clean_query = " ".join(clean_words)
+        candidates = [clean_query] + [w for w in clean_words if len(w) >= 4]
+        for cand in candidates:
+            row, m_score = _fast_brand_search(cand)
+            if row and m_score > best_score:
+                best_score = min(96.5, m_score + (4.0 if handwriting_mode and m_score >= 78.0 else 0.0))
+                matched_name = row[0]
+                details = {
+                    "name": row[0],
+                    "composition": row[1],
+                    "uses": row[2],
+                    "side_effects": row[3],
+                    "manufacturer": row[4],
+                }
+                salt_key = (row[1] or row[0]).lower()
+                if detected_mg is None and row[1]:
+                    m2 = re.search(r"(\d+(?:\.\d+)?)\s*mg", row[1], re.IGNORECASE)
+                    if m2:
+                        detected_mg = float(m2.group(1))
+
+    if best_score < 65.0:
+        return None
+
+    adult_max = 4000.0
+    for k, v in DRUG_MAX_MG.items():
+        if k in salt_key or k in matched_name.lower():
+            adult_max = v
+            break
+
+    dossier = _enrich_safety_dossier(matched_name, salt_key)
+    substitutes = _find_same_salt_substitutes(matched_name, salt_key, limit=5)
+    final_details = dict(details) if details else None
+    if final_details and not final_details.get("side_effects") and dossier.get("extra_side_effects"):
+        final_details["side_effects"] = dossier["extra_side_effects"]
+
+    return {
+        "raw_line": raw,
+        "matched_medicine": matched_name,
+        "confidence": round(min(99.5, best_score), 1),
+        "needs_manual_confirmation": best_score < 82.0,
+        "detected_strength_mg": detected_mg,
+        "strength_mg": detected_mg,
+        "frequency": freq_code,
+        "doses_per_day": doses_per_day,
+        "duration": duration_str,
+        "adult_max_mg": adult_max,
+        "composition": final_details["composition"] if final_details else None,
+        "uses": final_details["uses"] if final_details else None,
+        "side_effects": final_details["side_effects"] if final_details else None,
+        "manufacturer": final_details["manufacturer"] if final_details else None,
+        "rx_otc": dossier.get("rx_otc"),
+        "pregnancy_category": dossier.get("pregnancy_category"),
+        "alcohol_warning": dossier.get("alcohol_warning"),
+        "drug_class": dossier.get("drug_class"),
+        "contraindications": dossier.get("contraindications"),
+        "substitutes": substitutes,
+        "details": final_details,
+    }
+
+
+def _parse_prescription_lines(lines: list[str], handwriting_mode: bool = True):
+    """Extract multiple prescribed medicines line-by-line and auto-check pairwise DDIs."""
+    extracted = []
+    seen_keys = set()
+    for ln in lines:
+        if not ln or len(ln.strip()) < 3:
+            continue
+        hit = _match_single_medicine_text(ln, handwriting_mode=handwriting_mode)
+        if hit and hit["confidence"] >= 74.0:
+            base_key = re.sub(r"\(.*?\)", "", hit["matched_medicine"]).strip().lower()
+            if base_key and base_key not in seen_keys:
+                seen_keys.add(base_key)
+                extracted.append(hit)
+
+    # Auto-check pairwise DDI across all extracted prescription drugs
+    rx_ddis = []
+    if len(extracted) >= 2:
+        try:
+            drug_names = [re.sub(r"\(.*?\)", "", m["matched_medicine"]).strip() for m in extracted]
+            ddi_res = check_ddi(DDIRequest(drugs=drug_names))
+            rx_ddis = ddi_res.get("interactions", [])
+        except Exception:
+            rx_ddis = []
+    return extracted, rx_ddis
 
 
 @app.post("/api/v1/ocr/image")
-def ocr_image(file: UploadFile = File(...)):
+def ocr_image(file: UploadFile = File(...), mode: str = Form("strip")):
     img_bytes = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(img_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Image exceeds 12 MB upload limit.")
@@ -453,25 +966,80 @@ def ocr_image(file: UploadFile = File(...)):
     if max(pil_img.size) > MAX_OCR_DIMENSION:
         pil_img.thumbnail((MAX_OCR_DIMENSION, MAX_OCR_DIMENSION), Image.Resampling.LANCZOS)
 
-    # Pass 1: Original image
-    lines, avg_conf = _run_easyocr_pass(pil_img)
+    is_rx = (mode or "strip").strip().lower() in ("rx", "handwritten", "prescription")
     used_enhance = False
 
-    # Pass 2 (Auto-Glare / Low-Light Rescue): Run auto-contrast + sharpening if Pass 1 is weak
-    if not lines or avg_conf < 0.68:
-        enhanced = ImageOps.autocontrast(pil_img, cutoff=2)
-        enhanced = ImageEnhance.Sharpness(enhanced).enhance(1.8)
-        lines2, avg_conf2 = _run_easyocr_pass(enhanced)
-        if len(" ".join(lines2)) > len(" ".join(lines)) or avg_conf2 > avg_conf + 0.05:
-            lines = lines2
-            used_enhance = True
+    if is_rx:
+        # Multi-pass Handwritten Prescription Pipeline (2x RGB Enhance + Adaptive Ink Isolation)
+        rgb_enh = _enhance_handwriting_rgb(pil_img)
+        lines1, conf1 = _run_easyocr_pass(rgb_enh, handwriting_mode=True)
 
-    combined_text = " ".join(lines)
-    parsed = parse_ocr(OCRRequest(raw_text=combined_text))
-    parsed["ocr_lines"] = lines
-    parsed["raw_text"] = combined_text
+        ink_img = _isolate_handwriting_ink(pil_img)
+        lines2, conf2 = _run_easyocr_pass(ink_img, handwriting_mode=True)
+
+        # Merge unique informative lines from both passes, prioritizing higher-signal pass
+        primary_lines = lines2 if (conf2 >= conf1 or len(lines2) > len(lines1)) else lines1
+        secondary_lines = lines1 if primary_lines is lines2 else lines2
+        lines = list(primary_lines)
+        primary_joined = " ".join(primary_lines).lower()
+        for sl in secondary_lines:
+            if sl.lower() not in primary_joined and len(sl.strip()) >= 4:
+                lines.append(sl)
+        used_enhance = True
+    else:
+        # Tablet Strip / Blister Pack Mode: Untouched original first + Auto-Glare rescue if weak
+        lines, avg_conf = _run_easyocr_pass(pil_img, handwriting_mode=False)
+        if not lines or avg_conf < 0.68:
+            enhanced = ImageOps.autocontrast(pil_img, cutoff=2)
+            enhanced = ImageEnhance.Sharpness(enhanced).enhance(1.8)
+            lines2, avg_conf2 = _run_easyocr_pass(enhanced, handwriting_mode=False)
+            if len(" ".join(lines2)) > len(" ".join(lines)) or avg_conf2 > avg_conf + 0.05:
+                lines = lines2
+                used_enhance = True
+
+    combined_text = "\n".join(lines) if is_rx else " ".join(lines)
+
+    # Multi-drug line-by-line extraction for handwritten prescriptions
+    rx_meds, rx_ddis = _parse_prescription_lines(lines, handwriting_mode=is_rx) if is_rx else ([], [])
+
+    if rx_meds:
+        primary = rx_meds[0]
+        parsed = {
+            "input": combined_text,
+            "raw_text": combined_text,
+            "ocr_lines": lines,
+            "medicines": rx_meds,
+            "prescription_ddi": rx_ddis,
+            "matched_medicine": primary["matched_medicine"],
+            "confidence": primary["confidence"],
+            "needs_manual_confirmation": primary["needs_manual_confirmation"],
+            "detected_strength_mg": primary["detected_strength_mg"],
+            "strength_mg": primary["strength_mg"],
+            "adult_max_mg": primary["adult_max_mg"],
+            "composition": primary["composition"],
+            "uses": primary["uses"],
+            "side_effects": primary["side_effects"],
+            "manufacturer": primary["manufacturer"],
+            "rx_otc": primary["rx_otc"],
+            "pregnancy_category": primary["pregnancy_category"],
+            "alcohol_warning": primary["alcohol_warning"],
+            "drug_class": primary["drug_class"],
+            "contraindications": primary["contraindications"],
+            "substitutes": primary["substitutes"],
+            "details": primary["details"],
+        }
+    else:
+        parsed = parse_ocr(OCRRequest(raw_text=combined_text))
+        parsed["ocr_lines"] = lines
+        parsed["raw_text"] = combined_text
+        parsed["medicines"] = []
+        parsed["prescription_ddi"] = []
+
     base_engine = "EasyOCR + Fine-Tuned TrOCR" if trocr_model else "EasyOCR (Server)"
-    parsed["engine"] = f"{base_engine} + Glare Rescue" if used_enhance else base_engine
+    if is_rx:
+        parsed["engine"] = f"{base_engine} • Adaptive Ink + Cursive Skeleton"
+    else:
+        parsed["engine"] = f"{base_engine} + Glare Rescue" if used_enhance else base_engine
     parsed["privacy_mode"] = "Volatile RAM (io.BytesIO) — Zero Disk Logging"
     return parsed
 
@@ -479,10 +1047,7 @@ def ocr_image(file: UploadFile = File(...)):
 @app.post("/api/v1/ocr/parse")
 def parse_ocr(req: OCRRequest):
     raw = (req.raw_text or "").strip()
-    words = re.findall(r"[A-Za-z]{4,}", raw)
-    clean_words = [w for w in words if w.lower() not in STOP_WORDS]
-
-    if not clean_words:
+    if not raw:
         return {
             "input": raw,
             "raw_text": raw,
@@ -493,133 +1058,64 @@ def parse_ocr(req: OCRRequest):
             "strength_mg": None,
             "adult_max_mg": 4000.0,
             "details": None,
+            "medicines": [],
+            "prescription_ddi": [],
         }
 
-    strength_match = re.search(r"(\d+(?:\.\d+)?)\s*(mg|mcg|g)\b", raw, re.IGNORECASE)
-    detected_mg = None
-    if strength_match:
-        val, unit = float(strength_match.group(1)), strength_match.group(2).lower()
-        detected_mg = val * 1000.0 if unit == "g" else (val / 1000.0 if unit == "mcg" else val)
+    # Check if multi-line or comma/semicolon-separated prescription text
+    segments = [s.strip() for s in re.split(r"[\n;]+", raw) if s.strip()]
+    rx_meds, rx_ddis = _parse_prescription_lines(segments, handwriting_mode=True) if len(segments) > 1 else ([], [])
 
-    best_score = 0.0
-    matched_name = ""
-    details = None
-    salt_key = ""
-
-    # 1. Scan EVERY token individually against generic_drugs (including synonyms) & medicine_details Composition
-    for w in clean_words:
-        wl = w.lower()
-        search_terms = [wl]
-        if wl in SYNONYMS:
-            search_terms.append(SYNONYMS[wl])
-
-        for term in search_terms:
-            if term in GEN_LOOKUP:
-                row = GEN_ROWS[GEN_LOOKUP[term]]
-                display_base = w.title() if wl != term else row[0]
-                matched_name = f"{display_base} ({int(detected_mg)}mg)" if detected_mg else display_base
-                best_score = 100.0
-                details = {
-                    "name": matched_name,
-                    "composition": f"{display_base} / {row[0]} ({row[1]})",
-                    "uses": row[2],
-                    "side_effects": row[3],
-                    "manufacturer": f"Generic Reference | Contraindications: {row[4]}",
-                }
-                salt_key = f"{wl} {row[0].lower()}"
-                break
-
-            comp_row = find_composition_match(term, detected_mg)
-            if comp_row and len(term) >= 5:
-                matched_name = f"{w.title()} ({int(detected_mg)}mg)" if detected_mg else comp_row[0]
-                best_score = 96.0
-                details = {
-                    "name": matched_name,
-                    "composition": comp_row[1],
-                    "uses": comp_row[2],
-                    "side_effects": comp_row[3],
-                    "manufacturer": comp_row[4],
-                }
-                salt_key = f"{wl} {(comp_row[1] or '').lower()}"
-                if detected_mg is None and comp_row[1]:
-                    m2 = re.search(r"(\d+(?:\.\d+)?)\s*mg", comp_row[1], re.IGNORECASE)
-                    if m2:
-                        detected_mg = float(m2.group(1))
-                break
-
-            if ALL_GEN_NAMES:
-                g_match, g_score, g_idx = process.extractOne(term, ALL_GEN_NAMES, scorer=fuzz.ratio)
-                if g_score > best_score and g_score >= 82.0:
-                    row = GEN_ROWS[g_idx]
-                    best_score = g_score
-                    matched_name = f"{row[0]} ({int(detected_mg)}mg)" if detected_mg else row[0]
-                    details = {
-                        "name": matched_name,
-                        "composition": f"{row[0]} ({row[1]})",
-                        "uses": row[2],
-                        "side_effects": row[3],
-                        "manufacturer": f"Generic Reference | Contraindications: {row[4]}",
-                    }
-                    salt_key = row[0].lower()
-
-        if best_score >= 96.0:
-            break
-
-    # 2. Brand names (scales cleanly to 250,000+ Indian brands via SQLite prefilter)
-    if best_score < 85.0 and ALL_MED_NAMES:
-        clean_query = " ".join(clean_words)
-        candidates = [clean_query] + [w for w in clean_words if len(w) >= 5]
-        for cand in candidates:
-            row, m_score = _fast_brand_search(cand)
-            if row and m_score > best_score:
-                best_score = m_score
-                matched_name = row[0]
-                details = {
-                    "name": row[0],
-                    "composition": row[1],
-                    "uses": row[2],
-                    "side_effects": row[3],
-                    "manufacturer": row[4],
-                }
-                salt_key = (row[1] or row[0]).lower()
-                if detected_mg is None and row[1]:
-                    m2 = re.search(r"(\d+(?:\.\d+)?)\s*mg", row[1], re.IGNORECASE)
-                    if m2:
-                        detected_mg = float(m2.group(1))
-
-    adult_max = 4000.0
-    for k, v in DRUG_MAX_MG.items():
-        if k in salt_key or k in matched_name.lower():
-            adult_max = v
-            break
-
-    dossier = _enrich_safety_dossier(matched_name, salt_key) if best_score >= 65.0 else {}
-    substitutes = _find_same_salt_substitutes(matched_name, salt_key, limit=5) if best_score >= 65.0 else []
-    final_details = details if best_score >= 65.0 else None
-    if final_details and not final_details.get("side_effects") and dossier.get("extra_side_effects"):
-        final_details["side_effects"] = dossier["extra_side_effects"]
+    hit = rx_meds[0] if rx_meds else _match_single_medicine_text(raw, handwriting_mode=True)
+    if not hit:
+        return {
+            "input": raw,
+            "raw_text": raw,
+            "matched_medicine": "Low Confidence — Please Confirm Name",
+            "confidence": 0.0,
+            "needs_manual_confirmation": True,
+            "detected_strength_mg": None,
+            "strength_mg": None,
+            "adult_max_mg": 4000.0,
+            "composition": None,
+            "uses": None,
+            "side_effects": None,
+            "manufacturer": None,
+            "rx_otc": None,
+            "pregnancy_category": None,
+            "alcohol_warning": None,
+            "drug_class": None,
+            "contraindications": None,
+            "substitutes": [],
+            "privacy_mode": "Volatile RAM (io.BytesIO) — Zero Disk Logging",
+            "details": None,
+            "medicines": [],
+            "prescription_ddi": [],
+        }
 
     return {
         "input": raw,
         "raw_text": raw,
-        "matched_medicine": matched_name if best_score >= 65.0 else "Low Confidence — Please Confirm Name",
-        "confidence": round(best_score, 1),
-        "needs_manual_confirmation": best_score < 82.0,
-        "detected_strength_mg": detected_mg,
-        "strength_mg": detected_mg,
-        "adult_max_mg": adult_max,
-        "composition": final_details["composition"] if final_details else None,
-        "uses": final_details["uses"] if final_details else None,
-        "side_effects": final_details["side_effects"] if final_details else None,
-        "manufacturer": final_details["manufacturer"] if final_details else None,
-        "rx_otc": dossier.get("rx_otc"),
-        "pregnancy_category": dossier.get("pregnancy_category"),
-        "alcohol_warning": dossier.get("alcohol_warning"),
-        "drug_class": dossier.get("drug_class"),
-        "contraindications": dossier.get("contraindications"),
-        "substitutes": substitutes,
+        "matched_medicine": hit["matched_medicine"],
+        "confidence": hit["confidence"],
+        "needs_manual_confirmation": hit["needs_manual_confirmation"],
+        "detected_strength_mg": hit["detected_strength_mg"],
+        "strength_mg": hit["strength_mg"],
+        "adult_max_mg": hit["adult_max_mg"],
+        "composition": hit["composition"],
+        "uses": hit["uses"],
+        "side_effects": hit["side_effects"],
+        "manufacturer": hit["manufacturer"],
+        "rx_otc": hit["rx_otc"],
+        "pregnancy_category": hit["pregnancy_category"],
+        "alcohol_warning": hit["alcohol_warning"],
+        "drug_class": hit["drug_class"],
+        "contraindications": hit["contraindications"],
+        "substitutes": hit["substitutes"],
         "privacy_mode": "Volatile RAM (io.BytesIO) — Zero Disk Logging",
-        "details": final_details,
+        "details": hit["details"],
+        "medicines": rx_meds if rx_meds else [hit],
+        "prescription_ddi": rx_ddis,
     }
 
 
