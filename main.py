@@ -41,17 +41,28 @@ app.add_middleware(
 )
 
 
+class _NativeXGBTreeSHAP:
+    """Exact TreeSHAP via XGBoost native C++ pred_contribs=True (immune to shap/xgboost version drift)."""
+
+    def __init__(self, xgb_model):
+        self._booster = xgb_model.get_booster()
+
+    def shap_values(self, x_df):
+        dmat = xgb.DMatrix(x_df)
+        contribs = self._booster.predict(dmat, pred_contribs=True)
+        if contribs.ndim == 3:
+            # XGBoost multi-class returns (n_samples, n_classes, n_features + 1); transpose to (n_samples, n_features, n_classes)
+            return np.transpose(contribs[:, :, :-1], (0, 2, 1))
+        return contribs[:, :-1]
+
+
 def _build_tree_explainer(xgb_model):
     try:
         return shap.TreeExplainer(xgb_model)
-    except ValueError:
+    except Exception:
         try:
             raw_json = xgb_model.save_raw("json")
-            if isinstance(raw_json, (bytes, bytearray)):
-                cfg = json.loads(raw_json.decode("utf-8"))
-            else:
-                cfg = json.loads(str(raw_json))
-
+            cfg = json.loads(raw_json.decode("utf-8") if isinstance(raw_json, (bytes, bytearray)) else str(raw_json))
             params = cfg.get("learner", {}).get("learner_model_param", {})
             bs = params.get("base_score")
             if isinstance(bs, str) and bs.strip().startswith("["):
@@ -59,12 +70,18 @@ def _build_tree_explainer(xgb_model):
                 vals = [float(x) for x in cleaned.split() if x]
                 if vals:
                     params["base_score"] = str(float(np.mean(vals)))
-                    patched_model = xgb.XGBClassifier()
-                    patched_model.load_model(bytearray(json.dumps(cfg), "utf-8"))
-                    return shap.TreeExplainer(patched_model)
+                    booster = xgb.Booster()
+                    booster.load_model(bytearray(json.dumps(cfg), "utf-8"))
+                    return shap.TreeExplainer(booster)
         except Exception:
             pass
-        return None
+        try:
+            native = _NativeXGBTreeSHAP(xgb_model)
+            print("[SHAP] Using exact XGBoost native C++ TreeSHAP (pred_contribs=True)")
+            return native
+        except Exception as exc:
+            print(f"[SHAP] Failed to initialize explainer: {exc}")
+            return None
 
 
 # 1. Load Disease Classifier & TreeSHAP
@@ -503,12 +520,12 @@ RX_HANDWRITING_ALIASES = {
 }
 
 RX_FREQ_PATTERNS = [
-    (r"(q\.?i\.?d\.?|qid|4\s*times|1\s*-\s*1\s*-\s*1\s*-\s*1)", "QID", 4),
-    (r"(t\.?i\.?d\.?|t\.?d\.?s\.?|tid|tds|thrice|3\s*times|1\s*-\s*1\s*-\s*1)", "TID", 3),
-    (r"(b\.?i\.?d\.?|b\.?d\.?|bid|bd|twice|2\s*times|1\s*-\s*0\s*-\s*1|1\s*-\s*1\s*-\s*0)", "BD", 2),
-    (r"(h\.?s\.?|hs|bedtime|at\s*night|0\s*-\s*0\s*-\s*1)", "HS", 1),
-    (r"(s\.?o\.?s\.?|sos|prn|as\s*needed|if\s*needed)", "SOS", 1),
-    (r"(o\.?d\.?|od|once|1\s*-\s*0\s*-\s*0|0\s*-\s*1\s*-\s*0)", "OD", 1),
+    (r"\b(q\.?i\.?d\.?|qid|4\s*times|1\s*-\s*1\s*-\s*1\s*-\s*1)\b", "QID", 4),
+    (r"\b(t\.?i\.?d\.?|t\.?d\.?s\.?|tid|tds|thrice|3\s*times|1\s*-\s*1\s*-\s*1)\b", "TID", 3),
+    (r"\b(b\.?i\.?d\.?|b\.?d\.?|bid|bd|twice|2\s*times|1\s*-\s*0\s*-\s*1|1\s*-\s*1\s*-\s*0)\b", "BD", 2),
+    (r"\b(h\.?s\.?|hs|bedtime|at\s*night|0\s*-\s*0\s*-\s*1)\b", "HS", 1),
+    (r"\b(s\.?o\.?s\.?|sos|prn|as\s*needed|if\s*needed)\b", "SOS", 1),
+    (r"\b(o\.?d\.?|od|once|1\s*-\s*0\s*-\s*0|0\s*-\s*1\s*-\s*0)\b", "OD", 1),
 ]
 
 RX_LINE_NOISE = {
@@ -550,7 +567,7 @@ def _handwriting_skeleton(token: str) -> str:
     for a, b in replacements:
         s = s.replace(a, b)
     # Collapse repeated consecutive letters (e.g. amoxxicillin -> amoxicilin)
-    s = re.sub(r"(.)+", r"", s)
+    s = re.sub(r"(.)\1+", r"\1", s)
     return s
 
 
@@ -582,9 +599,9 @@ def _extract_rx_frequency(text: str):
 
 
 def _extract_rx_duration(text: str):
-    m = re.search(r"(?:x|for)\s*(\d+)\s*(days?|d|weeks?|wks?|w|months?|m)", text, re.IGNORECASE)
+    m = re.search(r"(?:x|for)\s*(\d+)\s*(days?|d|weeks?|wks?|w|months?|m)\b", text, re.IGNORECASE)
     if not m:
-        m = re.search(r"(\d+)\s*(days?|weeks?|wks?|months?)", text, re.IGNORECASE)
+        m = re.search(r"\b(\d+)\s*(days?|weeks?|wks?|months?)\b", text, re.IGNORECASE)
     if m:
         num = m.group(1)
         unit = m.group(2).lower()
@@ -631,6 +648,153 @@ def _enhance_handwriting_rgb(pil_img: Image.Image) -> Image.Image:
     return img
 
 
+NON_MEDICAL_WORDS = {
+    "hello", "world", "welcome", "settings", "search", "login", "logout", "signup",
+    "screen", "window", "camera", "photo", "photos", "image", "images", "picture",
+    "click", "button", "submit", "cancel", "delete", "remove", "update", "upload",
+    "download", "install", "version", "google", "chrome", "youtube", "whatsapp",
+    "instagram", "facebook", "twitter", "android", "windows", "laptop", "mobile",
+    "battery", "network", "internet", "charging", "clock", "today", "tomorrow",
+    "yesterday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+    "sunday", "please", "thank", "thanks", "sorry", "morning", "evening", "afternoon",
+    "python", "script", "folder", "terminal", "console", "output", "error", "warning",
+    "profile", "account", "password", "email", "message", "messages", "inbox",
+    "status", "connected", "offline", "online", "home", "menu", "back", "next",
+    "previous", "share", "copy", "paste", "print", "save", "open", "close", "exit",
+    "start", "finish", "loading", "progress", "complete", "completed", "failed",
+    "success", "successful", "about", "contact", "privacy", "terms", "policy",
+    "student", "college", "university", "school", "project", "report", "slide",
+    "slides", "table", "chart", "graph", "video", "audio", "music", "movie",
+    "house", "street", "road", "city", "state", "country", "village", "district",
+    "water", "coffee", "juice", "bread", "rice", "sugar", "fruit", "apple", "mango",
+    "color", "black", "white", "green", "yellow", "orange", "purple", "brown",
+    "small", "large", "medium", "short", "right", "wrong", "first", "second", "third",
+    "pharmalens", "clinical", "intelligence", "verified", "safety", "checker",
+}
+
+PHONETIC_INITIALS = {
+    "f": {"f", "p"}, "p": {"p", "f", "b"}, "b": {"b", "p"},
+    "c": {"c", "k", "s"}, "k": {"k", "c"}, "s": {"s", "c", "z"},
+    "z": {"z", "s"}, "g": {"g", "j"}, "j": {"j", "g"},
+    "v": {"v", "w"}, "w": {"w", "v"}, "i": {"i", "y", "e"},
+    "y": {"y", "i"}, "m": {"m", "n"}, "n": {"n", "m"},
+}
+
+
+def _initials_compatible(a: str, b: str) -> bool:
+    if not a or not b:
+        return False
+    ca, cb = a[0].lower(), b[0].lower()
+    if ca == cb:
+        return True
+    return cb in PHONETIC_INITIALS.get(ca, {ca})
+
+
+def _trocr_decode_crop(crop: Image.Image, num_beams: int = 4) -> str:
+    if trocr_model is None or trocr_processor is None:
+        return ""
+    if crop.width < 12 or crop.height < 10:
+        return ""
+    c = crop.convert("RGB")
+    if c.height < 64:
+        sc = 64.0 / c.height
+        c = c.resize((max(16, int(c.width * sc)), 64), Image.Resampling.LANCZOS)
+    pv = trocr_processor(c, return_tensors="pt").pixel_values
+    gen_ids = trocr_model.generate(
+        pv,
+        max_new_tokens=28,
+        num_beams=num_beams,
+        early_stopping=True,
+    )
+    return trocr_processor.batch_decode(gen_ids, skip_special_tokens=True)[0].strip()
+
+
+def _split_wide_crop_into_words(crop: Image.Image) -> list[Image.Image]:
+    """Split a wide horizontal line crop into word-level sub-crops using vertical whitespace projection."""
+    w, h = crop.size
+    if w <= h * 4.5:
+        return [crop]
+    gray = np.asarray(crop.convert("L"), dtype=np.float32)
+    ink = (gray < 200).astype(np.float32)
+    col_density = ink.mean(axis=0)
+    min_gap = max(6, int(h * 0.28))
+    splits = []
+    in_word = False
+    start = 0
+    gap = 0
+    for x, d in enumerate(col_density):
+        if d > 0.03:
+            if not in_word:
+                start = x
+                in_word = True
+            gap = 0
+        else:
+            if in_word:
+                gap += 1
+                if gap >= min_gap:
+                    end = x - gap + 1
+                    if end - start >= max(10, int(h * 0.4)):
+                        splits.append((max(0, start - 4), min(w, end + 4)))
+                    in_word = False
+                    gap = 0
+    if in_word and w - start >= max(10, int(h * 0.4)):
+        splits.append((max(0, start - 4), w))
+    if len(splits) <= 1:
+        return [crop]
+    return [crop.crop((x0, 0, x1, h)) for x0, x1 in splits[:8]]
+
+
+def _gemini_vision_extract_rx(pil_img: Image.Image, is_rx: bool):
+    """Optional high-accuracy Gemini Vision extractor if GEMINI_API_KEY is configured in environment/Secrets."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    try:
+        import base64
+        import urllib.request
+
+        buf = io.BytesIO()
+        img_copy = pil_img.copy()
+        img_copy.thumbnail((1400, 1400), Image.Resampling.LANCZOS)
+        img_copy.save(buf, format="JPEG", quality=88)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+        prompt = (
+            "You are a clinical pharmacist OCR system. Look at this image carefully. "
+            "First determine if this image actually shows a medical prescription, medicine bottle, or tablet blister strip. "
+            "If it is NOT a medical image (e.g., a random screenshot, selfie, scenery, sign, book, or non-medical text), "
+            'respond with ONLY valid JSON: {"is_medical": false, "lines": []}. '
+            "If it IS a prescription or medicine package, transcribe ONLY the prescribed medicine names with their strengths and dosages "
+            "(one medicine per line, skipping clinic headers, patient name, phone numbers, dates, signatures, lot numbers). "
+            'Respond with ONLY valid JSON: {"is_medical": true, "lines": ["Medicine 1 500mg BD", ...]}.'
+        )
+        payload = {
+            "contents": [{
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": b64}},
+                ]
+            }],
+            "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
+        }
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+        if isinstance(parsed, dict) and "is_medical" in parsed:
+            return parsed
+    except Exception as exc:
+        print(f"[GeminiVision] Optional boost skipped: {exc}")
+    return None
+
+
 def _run_easyocr_pass(pil_img: Image.Image, handwriting_mode: bool = False):
     np_img = np.array(pil_img)
     if handwriting_mode:
@@ -646,8 +810,8 @@ def _run_easyocr_pass(pil_img: Image.Image, handwriting_mode: bool = False):
         results = ocr_reader.readtext(np_img)
 
     items = []
+    trocr_alt_lines = []
     confs = []
-    trocr_threshold = 0.90 if handwriting_mode else 0.85
     w_img, h_img = pil_img.size
 
     for bbox, easy_text, conf in results:
@@ -659,32 +823,39 @@ def _run_easyocr_pass(pil_img: Image.Image, handwriting_mode: bool = False):
         y0, y1 = max(0, min(ys)), min(h_img, max(ys))
         y_center = (y0 + y1) / 2.0
         box_h = max(1, y1 - y0)
+        box_w = max(1, x1 - x0)
 
-        if trocr_model is not None and conf < trocr_threshold:
-            pad_x = max(6, int((x1 - x0) * 0.12))
-            pad_y = max(4, int(box_h * 0.16))
+        # IMPORTANT: Only run fine-tuned handwritten TrOCR in handwriting_mode (never overwrite printed strip text!)
+        # Keep EasyOCR text intact and collect TrOCR word-crop decodes as parallel candidates so random fonts aren't hallucinated.
+        if handwriting_mode and trocr_model is not None and conf < 0.88:
+            pad_x = max(6, int(box_w * 0.10))
+            pad_y = max(4, int(box_h * 0.14))
             crop = pil_img.crop((
                 max(0, x0 - pad_x),
                 max(0, y0 - pad_y),
                 min(w_img, x1 + pad_x),
                 min(h_img, y1 + pad_y),
             ))
-            if crop.width > 10 and crop.height > 8:
-                if crop.height < 64:
-                    sc = 64.0 / crop.height
-                    crop = crop.resize((int(crop.width * sc), 64), Image.Resampling.LANCZOS)
-                pv = trocr_processor(crop, return_tensors="pt").pixel_values
-                gen_ids = trocr_model.generate(
-                    pv,
-                    max_new_tokens=36,
-                    num_beams=4 if handwriting_mode else 2,
-                    early_stopping=True,
-                )
-                trocr_text = trocr_processor.batch_decode(gen_ids, skip_special_tokens=True)[0].strip()
-                if len(trocr_text) >= 3:
-                    text_out = trocr_text
+            word_crops = _split_wide_crop_into_words(crop)
+            decoded_words = []
+            for wc in word_crops:
+                dt = _trocr_decode_crop(wc, num_beams=4)
+                if len(dt) >= 3:
+                    decoded_words.append(dt)
+            if decoded_words:
+                trocr_line = " ".join(decoded_words).strip()
+                if conf < 0.48:
+                    text_out = trocr_line
+                elif trocr_line.lower() != text_out.lower():
+                    trocr_alt_lines.append(trocr_line)
         if text_out:
             items.append((y_center, x0, box_h, text_out))
+
+    # Single-word handwritten crop rescue (e.g. tight cropped medicine word image where EasyOCR finds 0-1 boxes)
+    if handwriting_mode and trocr_model is not None and len(items) <= 1 and (w_img / max(1, h_img)) >= 1.2 and max(w_img, h_img) <= 1600:
+        direct_word = _trocr_decode_crop(pil_img, num_beams=4)
+        if len(direct_word) >= 3:
+            trocr_alt_lines.append(direct_word)
 
     # Group bounding boxes into clean visual reading-order lines
     items.sort(key=lambda t: (t[0], t[1]))
@@ -706,26 +877,35 @@ def _run_easyocr_pass(pil_img: Image.Image, handwriting_mode: bool = False):
         current_group.sort(key=lambda g: g[1])
         grouped_lines.append(" ".join(g[3] for g in current_group))
 
+    for alt in trocr_alt_lines:
+        if alt.lower() not in " ".join(grouped_lines).lower():
+            grouped_lines.append(alt)
+
     avg_conf = float(np.mean(confs)) if confs else 0.0
     return grouped_lines, avg_conf
 
 
 def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
-    """High-recall clinical drug matcher with cursive skeleton normalization + 295K SQLite KB."""
+    """Precision-gated clinical drug matcher: rejects non-medical words while rescuing cursive Rx strokes."""
     raw = (raw or "").strip()
-    # Allow alphanumeric brand codes like P500, Dolo650, Pan40 alongside alphabetic tokens
     raw_tokens = re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", raw)
     clean_words = []
     for w in raw_tokens:
         wl = w.lower().strip("-")
-        if len(wl) < 3 or wl in STOP_WORDS or wl in RX_LINE_NOISE:
+        w_alpha = re.sub(r"[^a-z]", "", wl)
+        if len(wl) < 3 or wl in STOP_WORDS or wl in RX_LINE_NOISE or wl in NON_MEDICAL_WORDS:
+            continue
+        if w_alpha in STOP_WORDS or w_alpha in RX_LINE_NOISE or w_alpha in NON_MEDICAL_WORDS:
+            continue
+        # Reject 3-char tokens unless they are known exact Rx aliases (e.g. pcm, mox, pan, atm, 1al)
+        if len(w_alpha) < 4 and wl not in RX_HANDWRITING_ALIASES and w_alpha not in RX_HANDWRITING_ALIASES:
             continue
         clean_words.append(w)
 
     if not clean_words:
         return None
 
-    strength_match = re.search(r"(\d+(?:\.\d+)?)\s*(mg|mcg|gm|g|ml)", raw, re.IGNORECASE)
+    strength_match = re.search(r"(\d+(?:\.\d+)?)\s*(mg|mcg|gm|g|ml)\b", raw, re.IGNORECASE)
     detected_mg = None
     if strength_match:
         val, unit = float(strength_match.group(1)), strength_match.group(2).lower()
@@ -736,8 +916,7 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
         elif unit == "mg":
             detected_mg = val
     else:
-        # Handle shorthand like "Dolo 650" or "Pan 40" or "Augmentin 625"
-        m_num = re.search(r"(5|10|20|25|40|50|75|100|125|150|200|250|300|325|375|400|500|625|650|750|850|1000)", raw)
+        m_num = re.search(r"\b(5|10|20|25|40|50|75|100|125|150|200|250|300|325|375|400|500|625|650|750|850|1000)\b", raw)
         if m_num:
             detected_mg = float(m_num.group(1))
 
@@ -768,7 +947,6 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
         w_alpha = re.sub(r"[^a-z]", "", w.lower())
         w_skel = _handwriting_skeleton(w)
 
-        # 1. Exact Indian Rx brand/shorthand alias (e.g. Dolo, Augmentin, Pan40, Clavam, Azithral)
         alias_target = RX_HANDWRITING_ALIASES.get(wl) or RX_HANDWRITING_ALIASES.get(w_alpha)
         if alias_target:
             if alias_target in GEN_LOOKUP:
@@ -788,7 +966,6 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
                 salt_key = f"{alias_target} {(comp_row[1] or '').lower()}"
                 break
 
-        # 2. Exact generic / synonym lookup
         search_terms = [w_alpha] if w_alpha else []
         if w_alpha in SYNONYMS:
             search_terms.append(SYNONYMS[w_alpha])
@@ -821,82 +998,79 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
         if best_score >= 96.5:
             break
 
-        # 3. Cursive skeleton exact hit (e.g. "Amoxcilin", "Paracetmol", "Augmentn", "Azithromicin")
-        if len(w_skel) >= 4:
+        if len(w_skel) >= 5:
             if w_skel in GEN_SKELETON_MAP:
                 row = GEN_ROWS[GEN_SKELETON_MAP[w_skel]]
-                _apply_generic_row(row, row[0], 96.0, row[0].lower())
+                _apply_generic_row(row, row[0], 95.5, row[0].lower())
                 break
             if w_skel in ALIAS_SKELETON_MAP:
                 al_key, al_gen = ALIAS_SKELETON_MAP[w_skel]
                 if al_gen in GEN_LOOKUP:
-                    _apply_generic_row(GEN_ROWS[GEN_LOOKUP[al_gen]], al_gen.title(), 96.0, f"{al_key} {al_gen}")
+                    _apply_generic_row(GEN_ROWS[GEN_LOOKUP[al_gen]], al_gen.title(), 95.5, f"{al_key} {al_gen}")
                     break
 
-    # Pass B: Multi-scorer fuzzy handwriting rescue against generics + Indian Rx aliases + skeletons
+    # Pass B: Strict fuzzy handwriting rescue (no artificial score inflation, compatible initials required)
     if best_score < 92.0:
+        gen_floor = 83.0 if handwriting_mode else 86.0
+        skel_floor = 85.0 if handwriting_mode else 88.0
         for w in clean_words:
             w_alpha = re.sub(r"[^a-z]", "", w.lower())
-            if len(w_alpha) < 4:
+            if len(w_alpha) < 5:
                 continue
             w_skel = _handwriting_skeleton(w_alpha)
 
-            # Fuzzy match on raw generic names (WRatio + ratio)
             if ALL_GEN_NAMES:
-                _, g_score, g_idx = process.extractOne(w_alpha, ALL_GEN_NAMES, scorer=fuzz.ratio)
-                boost = 4.0 if handwriting_mode and g_score >= 76.0 else 0.0
-                eff_score = min(97.5, g_score + boost)
-                if eff_score > best_score and g_score >= (75.0 if handwriting_mode else 80.0):
-                    _apply_generic_row(GEN_ROWS[g_idx], GEN_ROWS[g_idx][0], eff_score, GEN_ROWS[g_idx][0].lower())
+                g_match, g_score, g_idx = process.extractOne(w_alpha, ALL_GEN_NAMES, scorer=fuzz.ratio)
+                if g_score >= gen_floor and _initials_compatible(w_alpha, g_match) and g_score > best_score:
+                    _apply_generic_row(GEN_ROWS[g_idx], GEN_ROWS[g_idx][0], float(g_score), GEN_ROWS[g_idx][0].lower())
 
-            # Fuzzy match on cursive generic skeletons (handles missing vowels & rn/m, cl/d swaps)
-            if ALL_GEN_SKELETONS and len(w_skel) >= 4:
+            if ALL_GEN_SKELETONS and len(w_skel) >= 5:
                 sk_match, sk_score, _ = process.extractOne(w_skel, ALL_GEN_SKELETONS, scorer=fuzz.ratio)
-                if sk_score >= 78.0:
-                    eff_score = min(97.0, sk_score + (6.0 if handwriting_mode else 3.0))
-                    if eff_score > best_score:
-                        row = GEN_ROWS[GEN_SKELETON_MAP[sk_match]]
-                        _apply_generic_row(row, row[0], eff_score, row[0].lower())
+                if sk_score >= sk_floor and _initials_compatible(w_skel, sk_match) and sk_score > best_score:
+                    row = GEN_ROWS[GEN_SKELETON_MAP[sk_match]]
+                    _apply_generic_row(row, row[0], float(sk_score), row[0].lower())
 
-            # Fuzzy match on Indian Rx brand aliases & their cursive skeletons
-            if ALL_ALIAS_SKELETONS and len(w_skel) >= 4:
+            if ALL_ALIAS_SKELETONS and len(w_skel) >= 5:
                 al_sk, al_score, _ = process.extractOne(w_skel, ALL_ALIAS_SKELETONS, scorer=fuzz.ratio)
-                if al_score >= 80.0:
+                if al_score >= skel_floor and _initials_compatible(w_skel, al_sk) and al_score > best_score:
                     al_key, al_gen = ALIAS_SKELETON_MAP[al_sk]
-                    eff_score = min(97.0, al_score + (5.5 if handwriting_mode else 2.5))
-                    if eff_score > best_score:
-                        if al_gen in GEN_LOOKUP:
-                            _apply_generic_row(GEN_ROWS[GEN_LOOKUP[al_gen]], al_gen.title(), eff_score, f"{al_key} {al_gen}")
-                        else:
-                            comp_row = find_composition_match(al_gen, detected_mg)
-                            if comp_row:
-                                best_score = eff_score
-                                matched_name = f"{al_gen.title()} ({int(detected_mg)}mg)" if detected_mg else comp_row[0]
-                                details = {
-                                    "name": matched_name,
-                                    "composition": comp_row[1],
-                                    "uses": comp_row[2],
-                                    "side_effects": comp_row[3],
-                                    "manufacturer": comp_row[4],
-                                }
-                                salt_key = f"{al_gen} {(comp_row[1] or '').lower()}"
+                    if al_gen in GEN_LOOKUP:
+                        _apply_generic_row(GEN_ROWS[GEN_LOOKUP[al_gen]], al_gen.title(), float(al_score), f"{al_key} {al_gen}")
+                    else:
+                        comp_row = find_composition_match(al_gen, detected_mg)
+                        if comp_row:
+                            best_score = float(al_score)
+                            matched_name = f"{al_gen.title()} ({int(detected_mg)}mg)" if detected_mg else comp_row[0]
+                            details = {
+                                "name": matched_name,
+                                "composition": comp_row[1],
+                                "uses": comp_row[2],
+                                "side_effects": comp_row[3],
+                                "manufacturer": comp_row[4],
+                            }
+                            salt_key = f"{al_gen} {(comp_row[1] or '').lower()}"
 
-    # Pass C: 295,713-drug Indian & FDA brand SQLite prefiltered search
-    if best_score < 86.0 and ALL_MED_NAMES:
-        clean_query = " ".join(clean_words)
-        candidates = [clean_query] + [w for w in clean_words if len(w) >= 4]
+    # Pass C: 295,713-drug Indian & FDA brand SQLite search (strict anti-hallucination guard)
+    if best_score < 88.0 and ALL_MED_NAMES:
+        brand_floor = 87.0 if handwriting_mode else 90.0
+        candidates = [w for w in clean_words if len(re.sub(r"[^a-z]", "", w.lower())) >= 5]
+        if len(clean_words) <= 3:
+            joined = " ".join(clean_words)
+            if len(re.sub(r"[^a-z]", "", joined.lower())) >= 5:
+                candidates.insert(0, joined)
         for cand in candidates:
-            if len(re.sub(r"[^a-z]", "", cand.lower())) < 5:
+            c_alpha = re.sub(r"[^a-z]", "", cand.lower())
+            if len(c_alpha) < 5:
                 continue
             row, m_score = _fast_brand_search(cand)
-            if row and m_score >= 82.0:
-                c_len = len(re.sub(r"[^a-z]", "", cand.lower()))
-                r_first = re.sub(r"[^a-z]", "", (row[0] or "").split()[0].lower())
-                len_ratio = min(c_len, len(r_first)) / max(1, max(c_len, len(r_first)))
-                if len_ratio < 0.58:
-                    continue
-            if row and m_score >= 82.0 and m_score > best_score:
-                best_score = min(96.5, m_score + (4.0 if handwriting_mode and m_score >= 78.0 else 0.0))
+            if not row or m_score < brand_floor:
+                continue
+            r_first = re.sub(r"[^a-z]", "", (row[0] or "").split()[0].lower())
+            len_ratio = min(len(c_alpha), len(r_first)) / max(1, max(len(c_alpha), len(r_first)))
+            if len_ratio < 0.72 or not _initials_compatible(c_alpha, r_first):
+                continue
+            if m_score > best_score:
+                best_score = float(m_score)
                 matched_name = row[0]
                 details = {
                     "name": row[0],
@@ -911,7 +1085,8 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
                     if m2:
                         detected_mg = float(m2.group(1))
 
-    if best_score < 65.0:
+    # Hard anti-hallucination rejection floor: never guess a fake medicine on non-medical images
+    if best_score < 82.0:
         return None
 
     adult_max = 4000.0
@@ -930,7 +1105,7 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
         "raw_line": raw,
         "matched_medicine": matched_name,
         "confidence": round(min(99.5, best_score), 1),
-        "needs_manual_confirmation": best_score < 82.0,
+        "needs_manual_confirmation": best_score < 86.0,
         "detected_strength_mg": detected_mg,
         "strength_mg": detected_mg,
         "frequency": freq_code,
@@ -953,7 +1128,6 @@ def _match_single_medicine_text(raw: str, handwriting_mode: bool = False):
 
 def _parse_prescription_lines(lines: list[str], handwriting_mode: bool = True):
     """Extract multiple prescribed medicines line-by-line (skipping form headers/footers) and auto-check pairwise DDIs."""
-    # Isolate Rx body zone if Rx / Inscription header or MFGR / LOT NO footer is present
     start_idx = 0
     end_idx = len(lines)
     for i, ln in enumerate(lines):
@@ -974,13 +1148,12 @@ def _parse_prescription_lines(lines: list[str], handwriting_mode: bool = True):
         if RX_BOILERPLATE_RE.search(ln):
             continue
         hit = _match_single_medicine_text(ln, handwriting_mode=handwriting_mode)
-        if hit and hit["confidence"] >= 74.0:
+        if hit and hit["confidence"] >= 82.0:
             base_key = re.sub(r"\(.*?\)", "", hit["matched_medicine"]).strip().lower()
             if base_key and base_key not in seen_keys:
                 seen_keys.add(base_key)
                 extracted.append(hit)
 
-    # Auto-check pairwise DDI across all extracted prescription drugs
     rx_ddis = []
     if len(extracted) >= 2:
         try:
@@ -1011,16 +1184,37 @@ def ocr_image(file: UploadFile = File(...), mode: str = Form("strip")):
 
     is_rx = (mode or "strip").strip().lower() in ("rx", "handwritten", "prescription")
     used_enhance = False
+    used_gemini = False
 
-    if is_rx:
-        # Multi-pass Handwritten Prescription Pipeline (2x RGB Enhance + Adaptive Ink Isolation)
+    # Optional Gemini Vision 98%+ accuracy path (only when GEMINI_API_KEY is configured in Space Secrets)
+    gem = _gemini_vision_extract_rx(pil_img, is_rx=is_rx)
+    if gem is not None:
+        if not gem.get("is_medical", False):
+            return {
+                "input": "",
+                "raw_text": "",
+                "ocr_lines": [],
+                "medicines": [],
+                "prescription_ddi": [],
+                "matched_medicine": "No Medicine Detected — Please Upload a Prescription or Tablet Strip",
+                "confidence": 0.0,
+                "needs_manual_confirmation": True,
+                "detected_strength_mg": None,
+                "strength_mg": None,
+                "adult_max_mg": 4000.0,
+                "details": None,
+                "engine": "Gemini Vision + 295K Clinical KB Gate",
+                "privacy_mode": "Volatile RAM (io.BytesIO) — Zero Disk Logging",
+            }
+        lines = [str(x).strip() for x in (gem.get("lines") or []) if str(x).strip()]
+        used_gemini = True
+    elif is_rx:
         rgb_enh = _enhance_handwriting_rgb(pil_img)
         lines1, conf1 = _run_easyocr_pass(rgb_enh, handwriting_mode=True)
 
         ink_img = _isolate_handwriting_ink(pil_img)
         lines2, conf2 = _run_easyocr_pass(ink_img, handwriting_mode=True)
 
-        # Merge unique informative lines from both passes, prioritizing higher-signal pass
         primary_lines = lines2 if (conf2 >= conf1 or len(lines2) > len(lines1)) else lines1
         secondary_lines = lines1 if primary_lines is lines2 else lines2
         lines = list(primary_lines)
@@ -1030,7 +1224,7 @@ def ocr_image(file: UploadFile = File(...), mode: str = Form("strip")):
                 lines.append(sl)
         used_enhance = True
     else:
-        # Tablet Strip / Blister Pack Mode: Untouched original first + Auto-Glare rescue if weak
+        # Tablet Strip / Blister Pack Mode: EasyOCR only (never force handwritten TrOCR on printed strips)
         lines, avg_conf = _run_easyocr_pass(pil_img, handwriting_mode=False)
         if not lines or avg_conf < 0.68:
             enhanced = ImageOps.autocontrast(pil_img, cutoff=2)
@@ -1042,8 +1236,7 @@ def ocr_image(file: UploadFile = File(...), mode: str = Form("strip")):
 
     combined_text = "\n".join(lines) if is_rx else " ".join(lines)
 
-    # Multi-drug line-by-line extraction for handwritten prescriptions
-    rx_meds, rx_ddis = _parse_prescription_lines(lines, handwriting_mode=is_rx) if is_rx else ([], [])
+    rx_meds, rx_ddis = _parse_prescription_lines(lines, handwriting_mode=is_rx) if (is_rx or used_gemini) else ([], [])
 
     if rx_meds:
         primary = rx_meds[0]
@@ -1072,17 +1265,66 @@ def ocr_image(file: UploadFile = File(...), mode: str = Form("strip")):
             "details": primary["details"],
         }
     else:
-        parsed = parse_ocr(OCRRequest(raw_text=combined_text))
-        parsed["ocr_lines"] = lines
-        parsed["raw_text"] = combined_text
-        parsed["medicines"] = []
-        parsed["prescription_ddi"] = []
+        hit = _match_single_medicine_text(combined_text, handwriting_mode=is_rx)
+        if not hit:
+            parsed = {
+                "input": combined_text,
+                "raw_text": combined_text,
+                "ocr_lines": lines,
+                "medicines": [],
+                "prescription_ddi": [],
+                "matched_medicine": "No Medicine Detected — Please Upload a Clear Prescription or Tablet Strip",
+                "confidence": 0.0,
+                "needs_manual_confirmation": True,
+                "detected_strength_mg": None,
+                "strength_mg": None,
+                "adult_max_mg": 4000.0,
+                "composition": None,
+                "uses": None,
+                "side_effects": None,
+                "manufacturer": None,
+                "rx_otc": None,
+                "pregnancy_category": None,
+                "alcohol_warning": None,
+                "drug_class": None,
+                "contraindications": None,
+                "substitutes": [],
+                "details": None,
+            }
+        else:
+            parsed = {
+                "input": combined_text,
+                "raw_text": combined_text,
+                "ocr_lines": lines,
+                "medicines": [hit],
+                "prescription_ddi": [],
+                "matched_medicine": hit["matched_medicine"],
+                "confidence": hit["confidence"],
+                "needs_manual_confirmation": hit["needs_manual_confirmation"],
+                "detected_strength_mg": hit["detected_strength_mg"],
+                "strength_mg": hit["strength_mg"],
+                "adult_max_mg": hit["adult_max_mg"],
+                "composition": hit["composition"],
+                "uses": hit["uses"],
+                "side_effects": hit["side_effects"],
+                "manufacturer": hit["manufacturer"],
+                "rx_otc": hit["rx_otc"],
+                "pregnancy_category": hit["pregnancy_category"],
+                "alcohol_warning": hit["alcohol_warning"],
+                "drug_class": hit["drug_class"],
+                "contraindications": hit["contraindications"],
+                "substitutes": hit["substitutes"],
+                "details": hit["details"],
+            }
 
-    base_engine = "EasyOCR + Fine-Tuned TrOCR" if trocr_model else "EasyOCR (Server)"
-    if is_rx:
-        parsed["engine"] = f"{base_engine} • Adaptive Ink + Cursive Skeleton"
+    if used_gemini:
+        parsed["engine"] = "Gemini Vision + 295K Clinical KB"
     else:
-        parsed["engine"] = f"{base_engine} + Glare Rescue" if used_enhance else base_engine
+        base_engine = "EasyOCR + Fine-Tuned TrOCR" if (is_rx and trocr_model) else "EasyOCR (Server)"
+        if is_rx:
+            parsed["engine"] = f"{base_engine} • Word-Split + Adaptive Ink + Strict Gate"
+        else:
+            parsed["engine"] = f"{base_engine} + Glare Rescue" if used_enhance else base_engine
     parsed["privacy_mode"] = "Volatile RAM (io.BytesIO) — Zero Disk Logging"
     return parsed
 
