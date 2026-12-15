@@ -16,3 +16,5 @@ assets/
 Gemini_Generated_Image_*.png
 apply_icon.py
 extracted_data/
+
+artifacts/trocr_prescription/

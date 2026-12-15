@@ -77,16 +77,21 @@ explainer = _build_tree_explainer(model)
 # 2. Load EasyOCR Detector/Reader
 ocr_reader = easyocr.Reader(["en"], gpu=False)
 
-# 3. Load Fine-Tuned TrOCR if available
+# 3. Load Fine-Tuned TrOCR (local folder first, else Hugging Face Model Hub)
 TROCR_DIR = "artifacts/trocr_prescription"
+TROCR_SOURCE = (
+    TROCR_DIR
+    if os.path.isdir(TROCR_DIR)
+    else os.getenv("TROCR_MODEL_ID", "nagavarunsandeep/pharmalens-trocr-prescription")
+)
 trocr_processor = None
 trocr_model = None
-if os.path.isdir(TROCR_DIR):
+if TROCR_SOURCE:
     try:
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel  # type: ignore
 
-        trocr_processor = TrOCRProcessor.from_pretrained(TROCR_DIR)
-        trocr_model = VisionEncoderDecoderModel.from_pretrained(TROCR_DIR)
+        trocr_processor = TrOCRProcessor.from_pretrained(TROCR_SOURCE)
+        trocr_model = VisionEncoderDecoderModel.from_pretrained(TROCR_SOURCE)
     except Exception:
         trocr_processor = None
         trocr_model = None
