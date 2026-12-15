@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 import shap
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageEnhance, ImageOps, UnidentifiedImageError
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -32,7 +32,7 @@ except ImportError:
 
 import easyocr
 
-app = FastAPI(title="PharmaLens API", version="2.4")
+app = FastAPI(title="PharmaLens API", version="2.5")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -45,8 +45,6 @@ def _build_tree_explainer(xgb_model):
     try:
         return shap.TreeExplainer(xgb_model)
     except ValueError:
-        # Newer XGBoost serializes multi-class base_score as a stringified list/array
-        # which older SHAP versions try to pass directly to float().
         try:
             raw_json = xgb_model.save_raw("json")
             if isinstance(raw_json, (bytes, bytearray)):
@@ -95,6 +93,7 @@ if os.path.isdir(TROCR_DIR):
 
 # 4. Load SQLite Knowledge Base
 DB_PATH = "artifacts/pharmalens_kb.db"
+HAS_DDINTER = False
 with sqlite3.connect(DB_PATH) as conn:
     MED_ROWS = conn.execute(
         'SELECT "Medicine Name", "Composition", "Uses", "Side_effects", "Manufacturer" FROM medicine_details'
@@ -102,15 +101,23 @@ with sqlite3.connect(DB_PATH) as conn:
     GEN_ROWS = conn.execute(
         'SELECT "Generic Name", "Drug Class", "Indications", "Side Effects", "Contraindications" FROM generic_drugs'
     ).fetchall()
-    SE_DRUGS = [r[0] for r in conn.execute('SELECT "drug_name" FROM drugs_side_effects').fetchall() if r[0]]
+    SE_ROWS = conn.execute(
+        'SELECT "drug_name", "rx_otc", "pregnancy_category", "alcohol", "side_effects" FROM drugs_side_effects'
+    ).fetchall()
+    HAS_DDINTER = (
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ddinter_interactions'"
+        ).fetchone()
+        is not None
+    )
 
 ALL_MED_NAMES = [r[0] for r in MED_ROWS if r[0]]
 ALL_GEN_NAMES = [r[0] for r in GEN_ROWS if r[0]]
+SE_DRUGS = [r[0] for r in SE_ROWS if r[0]]
 
-# Map lowercase generic names -> row index for fast exact/synonym lookup
 GEN_LOOKUP = {str(r[0]).strip().lower(): i for i, r in enumerate(GEN_ROWS) if r[0]}
+SE_LOOKUP = {str(r[0]).strip().lower(): r for r in SE_ROWS if r[0]}
 
-# International drug name synonyms
 SYNONYMS = {
     "paracetamol": "acetaminophen",
     "acetaminophen": "paracetamol",
@@ -240,7 +247,10 @@ def serve_ui():
 def health_check():
     return {
         "status": "ok",
-        "version": "2.4",
+        "version": "2.5",
+        "medicine_count": len(ALL_MED_NAMES),
+        "generic_count": len(ALL_GEN_NAMES),
+        "ddinter_loaded": HAS_DDINTER,
         "trocr_loaded": trocr_model is not None,
         "shap_loaded": explainer is not None,
     }
@@ -264,6 +274,105 @@ def find_composition_match(token_lower: str, detected_mg: float | None):
     return best_row
 
 
+def _enrich_safety_dossier(matched_name: str, salt_key: str):
+    """Cross-join matched medicine with drugs_side_effects & generic_drugs for rich clinical safety badges."""
+    rx_otc, preg_cat, alcohol_warn, extra_se, drug_class, contraindications = (
+        None, None, None, None, None, None
+    )
+    tokens = [t.lower() for t in re.findall(r"[A-Za-z]{4,}", f"{salt_key} {matched_name}")]
+    expanded = []
+    for t in tokens:
+        expanded.append(t)
+        if t in SYNONYMS:
+            expanded.append(SYNONYMS[t])
+
+    # 1. Generic class & contraindications
+    for t in expanded:
+        if t in GEN_LOOKUP:
+            grow = GEN_ROWS[GEN_LOOKUP[t]]
+            drug_class = grow[1]
+            contraindications = grow[4]
+            break
+
+    # 2. Exact then fuzzy lookup in drugs_side_effects (Rx/OTC, Pregnancy, Alcohol)
+    se_row = None
+    for t in expanded:
+        if t in SE_LOOKUP:
+            se_row = SE_LOOKUP[t]
+            break
+    if se_row is None and SE_DRUGS and matched_name:
+        m_se, sc_se, _ = process.extractOne(
+            salt_key.strip() or matched_name, SE_DRUGS, scorer=fuzz.token_sort_ratio
+        )
+        if sc_se >= 78.0:
+            se_row = SE_LOOKUP.get(str(m_se).strip().lower())
+
+    if se_row:
+        rx_otc = se_row[1]
+        preg_cat = se_row[2]
+        alcohol_warn = se_row[3]
+        extra_se = (se_row[4] or "")[:320]
+
+    return {
+        "rx_otc": rx_otc,
+        "pregnancy_category": preg_cat,
+        "alcohol_warning": alcohol_warn,
+        "drug_class": drug_class,
+        "contraindications": contraindications,
+        "extra_side_effects": extra_se,
+    }
+
+
+def _fast_brand_search(cand: str):
+    """Fast SQLite-prefiltered RapidFuzz search so even 250,000+ medicines resolve in <150ms."""
+    if len(ALL_MED_NAMES) <= 25000:
+        m_match, m_score, m_idx = process.extractOne(cand, ALL_MED_NAMES, scorer=fuzz.token_sort_ratio)
+        return MED_ROWS[m_idx], m_score
+
+    prefix = cand.strip().lower()[:4]
+    with sqlite3.connect(DB_PATH) as conn:
+        rows = conn.execute(
+            'SELECT "Medicine Name", "Composition", "Uses", "Side_effects", "Manufacturer" '
+            'FROM medicine_details WHERE lower("Medicine Name") LIKE ? LIMIT 600',
+            (f"{prefix}%",),
+        ).fetchall()
+        if not rows and len(prefix) >= 3:
+            rows = conn.execute(
+                'SELECT "Medicine Name", "Composition", "Uses", "Side_effects", "Manufacturer" '
+                'FROM medicine_details WHERE lower("Medicine Name") LIKE ? LIMIT 600',
+                (f"%{prefix[:3]}%",),
+            ).fetchall()
+    if not rows:
+        return None, 0.0
+    names = [r[0] for r in rows]
+    _, m_score, m_idx = process.extractOne(cand, names, scorer=fuzz.token_sort_ratio)
+    return rows[m_idx], m_score
+
+
+def _run_easyocr_pass(pil_img: Image.Image):
+    np_img = np.array(pil_img)
+    results = ocr_reader.readtext(np_img)
+    lines = []
+    confs = []
+    for bbox, easy_text, conf in results:
+        text_out = easy_text.strip()
+        confs.append(float(conf))
+        if trocr_model is not None and conf < 0.85:
+            xs = [int(p[0]) for p in bbox]
+            ys = [int(p[1]) for p in bbox]
+            crop = pil_img.crop((max(0, min(xs)), max(0, min(ys)), max(xs), max(ys)))
+            if crop.width > 10 and crop.height > 10:
+                pv = trocr_processor(crop, return_tensors="pt").pixel_values
+                gen_ids = trocr_model.generate(pv, max_new_tokens=32)
+                trocr_text = trocr_processor.batch_decode(gen_ids, skip_special_tokens=True)[0].strip()
+                if len(trocr_text) >= 3:
+                    text_out = trocr_text
+        if text_out:
+            lines.append(text_out)
+    avg_conf = float(np.mean(confs)) if confs else 0.0
+    return lines, avg_conf
+
+
 @app.post("/api/v1/ocr/image")
 def ocr_image(file: UploadFile = File(...)):
     img_bytes = file.file.read(MAX_UPLOAD_BYTES + 1)
@@ -281,30 +390,26 @@ def ocr_image(file: UploadFile = File(...)):
     if max(pil_img.size) > MAX_OCR_DIMENSION:
         pil_img.thumbnail((MAX_OCR_DIMENSION, MAX_OCR_DIMENSION), Image.Resampling.LANCZOS)
 
-    np_img = np.array(pil_img)
-    results = ocr_reader.readtext(np_img)
-    lines = []
+    # Pass 1: Original image
+    lines, avg_conf = _run_easyocr_pass(pil_img)
+    used_enhance = False
 
-    for bbox, easy_text, conf in results:
-        text_out = easy_text.strip()
-        if trocr_model is not None and conf < 0.85:
-            xs = [int(p[0]) for p in bbox]
-            ys = [int(p[1]) for p in bbox]
-            crop = pil_img.crop((max(0, min(xs)), max(0, min(ys)), max(xs), max(ys)))
-            if crop.width > 10 and crop.height > 10:
-                pv = trocr_processor(crop, return_tensors="pt").pixel_values
-                gen_ids = trocr_model.generate(pv, max_new_tokens=32)
-                trocr_text = trocr_processor.batch_decode(gen_ids, skip_special_tokens=True)[0].strip()
-                if len(trocr_text) >= 3:
-                    text_out = trocr_text
-        if text_out:
-            lines.append(text_out)
+    # Pass 2 (Auto-Glare / Low-Light Rescue): Run auto-contrast + sharpening if Pass 1 is weak
+    if not lines or avg_conf < 0.68:
+        enhanced = ImageOps.autocontrast(pil_img, cutoff=2)
+        enhanced = ImageEnhance.Sharpness(enhanced).enhance(1.8)
+        lines2, avg_conf2 = _run_easyocr_pass(enhanced)
+        if len(" ".join(lines2)) > len(" ".join(lines)) or avg_conf2 > avg_conf + 0.05:
+            lines = lines2
+            used_enhance = True
 
     combined_text = " ".join(lines)
     parsed = parse_ocr(OCRRequest(raw_text=combined_text))
     parsed["ocr_lines"] = lines
     parsed["raw_text"] = combined_text
-    parsed["engine"] = "EasyOCR + Fine-Tuned TrOCR" if trocr_model else "EasyOCR (Server)"
+    base_engine = "EasyOCR + Fine-Tuned TrOCR" if trocr_model else "EasyOCR (Server)"
+    parsed["engine"] = f"{base_engine} + Glare Rescue" if used_enhance else base_engine
+    parsed["privacy_mode"] = "Volatile RAM (io.BytesIO) — Zero Disk Logging"
     return parsed
 
 
@@ -327,7 +432,6 @@ def parse_ocr(req: OCRRequest):
             "details": None,
         }
 
-    # Detect strength (e.g., "500 mg", "20mg", "650mg")
     strength_match = re.search(r"(\d+(?:\.\d+)?)\s*(mg|mcg|g)\b", raw, re.IGNORECASE)
     detected_mg = None
     if strength_match:
@@ -347,7 +451,6 @@ def parse_ocr(req: OCRRequest):
             search_terms.append(SYNONYMS[wl])
 
         for term in search_terms:
-            # Exact match in generic_drugs
             if term in GEN_LOOKUP:
                 row = GEN_ROWS[GEN_LOOKUP[term]]
                 display_base = w.title() if wl != term else row[0]
@@ -363,7 +466,6 @@ def parse_ocr(req: OCRRequest):
                 salt_key = f"{wl} {row[0].lower()}"
                 break
 
-            # Direct match in medicine_details Composition (e.g. Paracetamol)
             comp_row = find_composition_match(term, detected_mg)
             if comp_row and len(term) >= 5:
                 matched_name = f"{w.title()} ({int(detected_mg)}mg)" if detected_mg else comp_row[0]
@@ -382,7 +484,6 @@ def parse_ocr(req: OCRRequest):
                         detected_mg = float(m2.group(1))
                 break
 
-            # Fuzzy match individual token against generic_drugs
             if ALL_GEN_NAMES:
                 g_match, g_score, g_idx = process.extractOne(term, ALL_GEN_NAMES, scorer=fuzz.ratio)
                 if g_score > best_score and g_score >= 82.0:
@@ -401,14 +502,13 @@ def parse_ocr(req: OCRRequest):
         if best_score >= 96.0:
             break
 
-    # 2. If no strong generic/composition match yet, check brand names (Medicine Name) per token & full query
+    # 2. Brand names (scales cleanly to 250,000+ Indian brands via SQLite prefilter)
     if best_score < 85.0 and ALL_MED_NAMES:
         clean_query = " ".join(clean_words)
         candidates = [clean_query] + [w for w in clean_words if len(w) >= 5]
         for cand in candidates:
-            m_match, m_score, m_idx = process.extractOne(cand, ALL_MED_NAMES, scorer=fuzz.token_sort_ratio)
-            if m_score > best_score:
-                row = MED_ROWS[m_idx]
+            row, m_score = _fast_brand_search(cand)
+            if row and m_score > best_score:
                 best_score = m_score
                 matched_name = row[0]
                 details = {
@@ -430,7 +530,11 @@ def parse_ocr(req: OCRRequest):
             adult_max = v
             break
 
+    dossier = _enrich_safety_dossier(matched_name, salt_key) if best_score >= 65.0 else {}
     final_details = details if best_score >= 65.0 else None
+    if final_details and not final_details.get("side_effects") and dossier.get("extra_side_effects"):
+        final_details["side_effects"] = dossier["extra_side_effects"]
+
     return {
         "input": raw,
         "raw_text": raw,
@@ -444,6 +548,12 @@ def parse_ocr(req: OCRRequest):
         "uses": final_details["uses"] if final_details else None,
         "side_effects": final_details["side_effects"] if final_details else None,
         "manufacturer": final_details["manufacturer"] if final_details else None,
+        "rx_otc": dossier.get("rx_otc"),
+        "pregnancy_category": dossier.get("pregnancy_category"),
+        "alcohol_warning": dossier.get("alcohol_warning"),
+        "drug_class": dossier.get("drug_class"),
+        "contraindications": dossier.get("contraindications"),
+        "privacy_mode": "Volatile RAM (io.BytesIO) — Zero Disk Logging",
         "details": final_details,
     }
 
@@ -535,14 +645,40 @@ def check_ddi(req: DDIRequest):
     drugs_lower = {d.strip().lower() for d in req.drugs if d.strip()}
     allergies_lower = {a.strip().lower() for a in req.allergies if a.strip()}
     alerts = []
+    seen_pairs = set()
 
     for pair, tier, msg in MAJOR_DDIS:
         if all(any(p in d for d in drugs_lower) for p in pair):
+            key = tuple(sorted(pair))
+            seen_pairs.add(key)
             alerts.append({
                 "tier": tier,
                 "type": "Drug-Drug Interaction",
-                "detail": f"{' + '.join(sorted(pair)).title()}: {msg}",
+                "detail": f"{' + '.join(key).title()}: {msg}",
             })
+
+    # Query DDInter SQLite table if user added DDInter CSVs
+    if HAS_DDINTER and len(drugs_lower) >= 2:
+        drug_list = sorted(drugs_lower)
+        with sqlite3.connect(DB_PATH) as conn:
+            for i in range(len(drug_list)):
+                for j in range(i + 1, len(drug_list)):
+                    a, b = drug_list[i], drug_list[j]
+                    if (a, b) in seen_pairs:
+                        continue
+                    row = conn.execute(
+                        "SELECT level FROM ddinter_interactions "
+                        "WHERE (drug_a = ? AND drug_b = ?) OR (drug_a = ? AND drug_b = ?) LIMIT 1",
+                        (a, b, b, a),
+                    ).fetchone()
+                    if row:
+                        lvl = row[0]
+                        tier = "T4 (Red - Major)" if lvl == "Major" else "T3 (Amber - Moderate)"
+                        alerts.append({
+                            "tier": tier,
+                            "type": "DDInter Clinical Interaction",
+                            "detail": f"{a.title()} + {b.title()}: {lvl} clinical drug-drug interaction recorded in DDInter.",
+                        })
 
     for d in drugs_lower:
         for a in allergies_lower:

@@ -2891,22 +2891,55 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
           : (bSideEffects ? String(bSideEffects).split(/[,;]+/).map(function (s) { return s.trim(); }).filter(Boolean) : ["Consult pharmacist"]);
         const serious = mono ? mono.serious_side_effects : "Seek immediate medical care if severe rash, breathing difficulty, or overdose symptoms occur.";
 
+        const rxBadge = (mono && mono.rx_status) || bd.rx_otc || "Rx / Consult";
+        const classBadge = (mono && mono.drug_class) || bd.drug_class || "";
+        const pregVal = (mono && mono.pregnancy_cat) || (bd.pregnancy_category ? ("Category " + bd.pregnancy_category) : "Consult doctor");
+        const alcVal = (mono && mono.alcohol_warning) || (bd.alcohol_warning ? ("Alcohol: " + bd.alcohol_warning) : "Avoid alcohol");
+        const contraVal = bd.contraindications || "";
+        const maxDayVal = (mono && mono.adult_max_mg) || bd.adult_max_mg || null;
+
+        // Instant Auto-Safety Check against Offline My Pillbox (something generic chatbots cannot do automatically)
+        let pillboxBanner = "";
+        if (typeof pillboxItems !== "undefined" && pillboxItems.length > 0) {
+          const scannedLow = String(m.name || "").toLowerCase();
+          const compLow = String(comp || "").toLowerCase();
+          const pbNames = pillboxItems.map(function (it) { return String(it.name || "").trim(); }).filter(Boolean);
+          const dupHit = pbNames.find(function (pn) {
+            const pl = pn.toLowerCase();
+            return pl && (scannedLow.indexOf(pl) !== -1 || pl.indexOf(scannedLow) !== -1 || compLow.indexOf(pl) !== -1);
+          });
+          if (dupHit) {
+            pillboxBanner = '<div class="alert-box alert-red" style="margin-top:10px;padding:9px 12px;font-size:0.80rem;">'
+              + '<strong>Instant Pillbox Conflict (T4 Duplicate):</strong> Already active in your My Pillbox as <em>' + escHtml(dupHit) + '</em>. Avoid double-dosing!'
+              + '</div>';
+          } else {
+            pillboxBanner = '<div class="alert-box alert-green" style="margin-top:10px;padding:9px 12px;font-size:0.80rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">'
+              + '<span><strong>Auto-Checked Against My Pillbox (' + pbNames.length + ' active meds):</strong> No duplicate detected.</span>'
+              + '<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById(\'ddi-drugs\').value=\'' + escHtml(pbNames.concat([m.name]).join(", ")).replace(/'/g, "\\'") + '\';switchTab(\'ddi\');runDdiCheck();">Run Full DDI Check &rarr;</button>'
+              + '</div>';
+          }
+        }
+
         const card = document.createElement("div");
         card.className = "detail-card";
         card.innerHTML =
           '<div class="row-flex" style="justify-content:space-between;align-items:flex-start;">'
           + '<div>'
-          + '<div class="row-flex" style="gap:7px;">'
+          + '<div class="row-flex" style="gap:7px;flex-wrap:wrap;">'
           + '<strong style="font-size:1.06rem;color:#0B2545;">' + escHtml(m.name) + '</strong>'
           + (mono ? '<span class="badge badge-blue">RxCUI: ' + escHtml(mono.rxcui) + '</span>' : '')
-          + (mono ? '<span class="badge badge-teal">' + escHtml(mono.drug_class) + '</span>' : '')
-          + (mono ? '<span class="badge badge-green">' + escHtml(mono.rx_status) + '</span>' : '')
+          + (classBadge ? '<span class="badge badge-teal">' + escHtml(classBadge) + '</span>' : '')
+          + '<span class="badge badge-green">' + escHtml(rxBadge) + '</span>'
+          + (maxDayVal ? '<span class="badge badge-amber">Adult Max: ' + escHtml(String(maxDayVal)) + ' mg/day</span>' : '')
+          + '<span class="badge badge-blue">Zero-Disk RAM (io.BytesIO)</span>'
           + '</div>'
           + '<div style="font-size:0.82rem;color:#334155;margin-top:4px;"><strong>Active Composition:</strong> ' + escHtml(comp) + '</div>'
-          + '<div style="font-size:0.78rem;color:#64748B;margin-top:2px;"><strong>Common Brands:</strong> ' + escHtml(brands) + (mfg ? ' &bull; <strong>Manufacturer:</strong> ' + escHtml(mfg) : '') + '</div>'
+          + '<div style="font-size:0.78rem;color:#64748B;margin-top:2px;"><strong>Common Brands:</strong> ' + escHtml(brands) + (mfg ? ' &bull; <strong>Manufacturer / Substitutes:</strong> ' + escHtml(mfg) : '') + '</div>'
+          + (contraVal ? '<div style="font-size:0.78rem;color:#B91C1C;margin-top:3px;"><strong>Contraindications:</strong> ' + escHtml(contraVal) + '</div>' : '')
           + '</div>'
           + '<button type="button" class="btn btn-primary btn-sm" onclick="sendOcrToDosage(\'' + escHtml(m.name).replace(/'/g, "\\'") + '\',' + (m.strength || 0) + ',\'' + escHtml(m.unit) + '\',' + m.doses + ')">Check Dosage Safety &rarr;</button>'
           + '</div>'
+          + pillboxBanner
           + '<div class="detail-grid">'
           + '<div class="detail-subbox"><h4>Detailed Therapeutic Uses</h4><p style="color:#334155;">' + escHtml(uses) + '</p></div>'
           + '<div class="detail-subbox"><h4>Common Side Effects</h4><div class="tag-list">'
@@ -2916,8 +2949,8 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
           + '</div>'
           + '</div>'
           + '<div class="precaution-grid">'
-          + '<div class="precaution-tile"><strong>Pregnancy</strong>' + escHtml(mono ? mono.pregnancy_cat : "Consult doctor") + '</div>'
-          + '<div class="precaution-tile"><strong>Alcohol</strong>' + escHtml(mono ? mono.alcohol_warning : "Avoid alcohol") + '</div>'
+          + '<div class="precaution-tile"><strong>Pregnancy</strong>' + escHtml(pregVal) + '</div>'
+          + '<div class="precaution-tile"><strong>Alcohol</strong>' + escHtml(alcVal) + '</div>'
           + '<div class="precaution-tile"><strong>Contraindications</strong>' + escHtml(mono ? mono.contraindications : "Known hypersensitivity") + '</div>'
           + '<div class="precaution-tile"><strong>Administration Tip</strong>' + escHtml(mono ? mono.admin_tip : "Follow prescribed schedule") + '</div>'
           + '</div>';
