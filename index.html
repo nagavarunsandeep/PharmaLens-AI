@@ -2388,6 +2388,12 @@ class _PharmaLensHomeShellState extends State<PharmaLensHomeShell> {
           backendOnline = true;
           pill.className = "status-pill online";
           txtPc.textContent = "FastAPI Connected";
+          fetch("/health").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+            if (h && h.medicine_count) {
+              txtPc.textContent = "Live • " + Number(h.medicine_count).toLocaleString() + " Drugs • " + Number(h.ddi_pair_count || 16).toLocaleString() + " DDIs";
+              if (txtMob) txtMob.textContent = Math.round(h.medicine_count / 1000) + "K+ Drugs";
+            }
+          }).catch(function () {});
           txtMob.textContent = "FastAPI";
           const docsLink = document.getElementById("api-docs-link");
           if (docsLink) docsLink.classList.remove("hidden");

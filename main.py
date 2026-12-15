@@ -268,16 +268,20 @@ def get_symptoms():
 
 
 def find_composition_match(token_lower: str, detected_mg: float | None):
-    """Find a medicine_details row whose Composition contains the drug token."""
-    best_row = None
+    """Find the cleanest (shortest/single-salt) medicine_details row whose Composition matches the drug token."""
+    best_exact_mg = None
+    best_any = None
+    mg_tag = f"{int(detected_mg)}mg" if detected_mg else None
     for row in MED_ROWS:
         comp = (row[1] or "").lower()
-        if token_lower in comp:
-            if detected_mg and f"{int(detected_mg)}mg" in comp.replace(" ", ""):
-                return row
-            if best_row is None:
-                best_row = row
-    return best_row
+        if token_lower not in comp:
+            continue
+        if mg_tag and mg_tag in comp.replace(" ", ""):
+            if best_exact_mg is None or len(comp) < len(best_exact_mg[1] or ""):
+                best_exact_mg = row
+        elif best_any is None or len(comp) < len(best_any[1] or ""):
+            best_any = row
+    return best_exact_mg or best_any
 
 
 def _enrich_safety_dossier(matched_name: str, salt_key: str):
@@ -343,11 +347,24 @@ def _find_same_salt_substitutes(matched_name: str, salt_key: str, limit: int = 5
     seen = set()
     try:
         with sqlite3.connect(DB_PATH) as conn:
-            rows = conn.execute(
+            # Prioritize single-salt Indian brands that include verified MRP price + pack size
+            mrp_rows = conn.execute(
                 'SELECT "Medicine Name", "Composition", "Uses", "Manufacturer" '
-                'FROM medicine_details WHERE lower("Composition") LIKE ? LIMIT 40',
-                (f"%{primary_salt}%",),
+                'FROM medicine_details '
+                'WHERE lower("Composition") LIKE ? AND "Uses" LIKE ? '
+                'ORDER BY length("Composition") ASC LIMIT 40',
+                (f"%{primary_salt}%", "%MRP:%"),
             ).fetchall()
+            fallback_rows = []
+            if len(mrp_rows) < limit:
+                fallback_rows = conn.execute(
+                    'SELECT "Medicine Name", "Composition", "Uses", "Manufacturer" '
+                    'FROM medicine_details '
+                    'WHERE lower("Composition") LIKE ? '
+                    'ORDER BY length("Composition") ASC LIMIT 25',
+                    (f"%{primary_salt}%",),
+                ).fetchall()
+            rows = mrp_rows + fallback_rows
         for name, comp, uses, mfg in rows:
             if not name:
                 continue
@@ -355,12 +372,12 @@ def _find_same_salt_substitutes(matched_name: str, salt_key: str, limit: int = 5
             if nl == matched_low or nl in seen:
                 continue
             seen.add(nl)
-            price_match = re.search(r"MRP:\s*₹[\d.]+", uses or "")
+            price_match = re.search(r"MRP:\s*₹[\d.]+(?:\s*•\s*[^|]+)?", uses or "")
             subs.append({
                 "name": name.strip(),
                 "composition": (comp or "")[:90],
                 "manufacturer": (mfg or "Verified Indian Brand")[:65],
-                "price": price_match.group(0) if price_match else None,
+                "price": price_match.group(0).strip() if price_match else None,
             })
             if len(subs) >= limit:
                 break
